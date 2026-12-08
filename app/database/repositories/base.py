@@ -31,11 +31,10 @@ def db_error_handler(func) -> callable:
     async def wrapper(*args, **kwargs):
         try:
             return await func(*args, **kwargs)
-        except DatabaseError as e:
-            db_error_context = e.orig.__context__.__str__()
+        except DatabaseError:
             raise AppExceptionCase(
-                context={"reason": db_error_context, "code": e.code},
+                context={"reason": "Database error", "code": "database_error"},
                 status_code=500,
-            )
+            ) from None
 
     return wrapper

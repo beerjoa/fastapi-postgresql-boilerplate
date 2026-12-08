@@ -74,6 +74,12 @@ PR #6·#8·#9·#11·#12·#14·#16·#18·#20·#21·#23에서 공개 댓글·리�
 
 [읽기 전용 조사 SQL](DB_01_READ_ONLY.sql)은 승인된 읽기 전용 계정의 `psql -X -v ON_ERROR_STOP=1 -f docs/architecture/DB_01_READ_ONLY.sql` 세션에서만 사용한다. 활성 중복은 식별자별 그룹 수로 기록한다. 원문은 내보내지 않는다. `public.users`나 `public.alembic_version`이 없다면 조회는 실패하며, 이력을 별도로 확인한다. 배포 환경의 접속 대상과 권한은 확인되지 않아 조회하지 않았다. 로컬에서 재현한 두 정의는 검증 후보이며, 배포 DB의 지원 판정은 카탈로그와 중복 건수를 확인할 때까지 보류한다.
 
+### SAFE-01. HTTP 응답에서만 민감한 내부 값을 제거한다
+
+`DELETE /api/v1/users`는 기존 200과 메시지를 유지한다. `data`는 공개 계정 필드 여섯 개만 반환한다. 삭제 전후의 타임스탬프 문자열 형식을 보존하기 위해 공개 DTO를 Python 값으로 변환한 뒤 기존 인코더로 직렬화한다. 삭제 여부, DB 행 보존, 후속 인증의 결과는 그대로다.
+
+저장소 `DatabaseError`는 기존 500과 `app_exception`·`context` 객체를 유지한다. `context.reason`과 `context.code`는 고정 문구 `Database error`와 `database_error`를 반환한다. 드라이버 메시지·오류 코드·SQL·파라미터는 내보내지 않는다. 정상 경로, 잘못된 요청·인증, 다른 예외 매핑, 운영 로그 설정은 변경하지 않았다. 두 보안 예외를 되돌려 이전 내부 값을 다시 반환하는 빌드는 롤백에 사용하지 않는다.
+
 [이슈 #3]: https://github.com/beerjoa/fastapi-postgresql-boilerplate/issues/3
 [이슈 #4]: https://github.com/beerjoa/fastapi-postgresql-boilerplate/issues/4
 [이슈 #10]: https://github.com/beerjoa/fastapi-postgresql-boilerplate/issues/10

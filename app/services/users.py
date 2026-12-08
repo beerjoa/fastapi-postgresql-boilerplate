@@ -192,6 +192,6 @@ class UsersService(BaseService):
             status_code=HTTP_200_OK,
             content={
                 "message": constant.SUCCESS_DELETE_USER,
-                "data": jsonable_encoder(deleted_user),
+                "data": jsonable_encoder(UserOutData.model_validate(deleted_user).model_dump()),
             },
         )
