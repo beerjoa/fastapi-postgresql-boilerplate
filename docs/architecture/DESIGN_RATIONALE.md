@@ -53,9 +53,11 @@ PR #6·#8·#9·#11·#12·#14·#16·#18·#20·#21·#23에서 공개 댓글·리�
 
 ## P0 결정 기록
 
-### BASE-01. 새 테스트 DB에서 기존 API 테스트를 실행한다
+### BASE-01과 BASE-02. 새 테스트 DB에서 현행 계약을 고정한다
 
 테스트는 매 실행 새로 만든 빈 PostgreSQL DB를 사용한다. URL과 승인 이름을 따로 설정한다. 대상 검증을 마친 뒤 Alembic을 적용하고, 테스트마다 행과 시퀀스를 초기화한다. 앱의 실제 시작·종료 핸들러를 사용한다. 기존 로컬 테스트는 `/var/logs/app` 쓰기 권한 때문에 앱 초기화에 실패했으므로 테스트에서만 로그 경로를 임시 디렉터리로 바꿨다. 런타임 설정은 그대로 둔다.
+
+현재 스키마와 과거 유일 인덱스 변형에서 동일한 HTTP 테스트를 실행한다. 합성 토큰과 해시는 테스트에서만 생성한다. 응답과 DB를 다시 읽어 PATCH가 실제로 새 이름을 저장하는지 확인한다. 공개 목록의 삭제 행 노출과 PATCH의 명시적 `null` 오류는 현행 동작으로 기록한다. P0에서 정책을 바꾸지 않는다.
 
 [이슈 #3]: https://github.com/beerjoa/fastapi-postgresql-boilerplate/issues/3
 [이슈 #4]: https://github.com/beerjoa/fastapi-postgresql-boilerplate/issues/4
