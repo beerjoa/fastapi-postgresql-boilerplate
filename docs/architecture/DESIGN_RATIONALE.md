@@ -59,6 +59,21 @@ PR #6·#8·#9·#11·#12·#14·#16·#18·#20·#21·#23에서 공개 댓글·리�
 
 현재 스키마와 과거 유일 인덱스 변형에서 동일한 HTTP 테스트를 실행한다. 합성 토큰과 해시는 테스트에서만 생성한다. 응답과 DB를 다시 읽어 PATCH가 실제로 새 이름을 저장하는지 확인한다. 공개 목록의 삭제 행 노출과 PATCH의 명시적 `null` 오류는 현행 동작으로 기록한다. P0에서 정책을 바꾸지 않는다.
 
+### DB-01. 같은 리비전도 카탈로그로 구분한다
+
+승인된 테스트용 PostgreSQL 14.23에서 현재 마이그레이션과 `22615f7`의 원본 마이그레이션을 서로 다른 빈 DB에 적용했다. 두 DB의 리비전은 모두 `b2437a6523e3`이다. 기존 리비전과 앱 스키마 코드는 수정하지 않았다.
+
+| 확인 항목 | 현재 마이그레이션 | `22615f7` 원본 |
+| --- | --- | --- |
+| `id` | `INTEGER NOT NULL`, `PRIMARY KEY (id)` | 동일 |
+| 식별자·비밀번호 컬럼 | `username`, `email`, `salt`는 `TEXT NOT NULL`. `hashed_password`는 nullable `TEXT`. | 동일 |
+| 시각 컬럼 | 세 컬럼 모두 `TIMESTAMPTZ`. `created_at`만 `NOT NULL`. | 동일 |
+| 식별자 인덱스 | `ix_users_username`, `ix_users_email`은 비유일 B-tree. | 동일 이름의 전체 행 유일 B-tree. |
+| 갱신 트리거 | 활성 `update_user_modtime`이 `UPDATE` 전에 `updated_at`을 갱신. | 동일 |
+| 활성 중복 식별자 그룹 | 빈 스키마에서 양쪽 모두 0건. 합성 양성 대조군에서는 username·email 각 1그룹을 검출했고 삭제 행은 제외했다. | 빈 스키마에서 양쪽 모두 0건. |
+
+[읽기 전용 조사 SQL](DB_01_READ_ONLY.sql)은 승인된 읽기 전용 계정의 `psql -X -v ON_ERROR_STOP=1 -f docs/architecture/DB_01_READ_ONLY.sql` 세션에서만 사용한다. 활성 중복은 식별자별 그룹 수로 기록한다. 원문은 내보내지 않는다. `public.users`나 `public.alembic_version`이 없다면 조회는 실패하며, 이력을 별도로 확인한다. 배포 환경의 접속 대상과 권한은 확인되지 않아 조회하지 않았다. 로컬에서 재현한 두 정의는 검증 후보이며, 배포 DB의 지원 판정은 카탈로그와 중복 건수를 확인할 때까지 보류한다.
+
 [이슈 #3]: https://github.com/beerjoa/fastapi-postgresql-boilerplate/issues/3
 [이슈 #4]: https://github.com/beerjoa/fastapi-postgresql-boilerplate/issues/4
 [이슈 #10]: https://github.com/beerjoa/fastapi-postgresql-boilerplate/issues/10
