@@ -1,0 +1,44 @@
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        schema: [current, historical_unique_indexes]
+    services:
+      postgres:
+        image: postgres:14
+        env:
+          POSTGRES_DB: accounts_p0_test_ci_suite
+          POSTGRES_USER: p0_runner
+          POSTGRES_PASSWORD: disposable-test-only
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U p0_runner -d accounts_p0_test_ci_suite"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pipx install poetry==2.4.1
+      - run: poetry install --no-root
+      - run: poetry run python -m pytest -q
+        env:
+          TEST_DB_URL: postgresql+asyncpg://p0_runner:disposable-test-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/accounts_p0_test_ci_suite
+          TEST_DB_APPROVED_NAME: accounts_p0_test_ci_suite
+          TEST_DB_SCHEMA_VARIANT: ${{ matrix.schema }}

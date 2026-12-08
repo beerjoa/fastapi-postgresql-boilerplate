@@ -51,6 +51,12 @@ PR #6·#8·#9·#11·#12·#14·#16·#18·#20·#21·#23에서 공개 댓글·리�
 
 **결론:** 근거가 뚜렷한 선택은 재사용 가능한 계층 구조, 응답 중복 제거, 요청 추적, 비동기 CRUD, Alembic을 통한 스키마 관리다. 반면 서비스의 HTTP 결합, 저장소별 커밋, 삭제 행의 가시성, 이메일 기반 토큰 조회는 구현의 연속성은 확인되지만 그대로 유지해야 할 의도는 확인되지 않는다. 변경 전에는 **현재 HTTP 계약과 배포 DB의 실제 스키마**를 먼저 확인한다. 그 다음 응답의 민감 필드 제한과 계정·삭제 정책을 명확히 하고, 경계 리팩터링은 동작을 고정하는 테스트와 함께 진행하는 편이 안전하다.
 
+## P0 결정 기록
+
+### BASE-01. 새 테스트 DB에서 기존 API 테스트를 실행한다
+
+테스트는 매 실행 새로 만든 빈 PostgreSQL DB를 사용한다. URL과 승인 이름을 따로 설정한다. 대상 검증을 마친 뒤 Alembic을 적용하고, 테스트마다 행과 시퀀스를 초기화한다. 앱의 실제 시작·종료 핸들러를 사용한다. 기존 로컬 테스트는 `/var/logs/app` 쓰기 권한 때문에 앱 초기화에 실패했으므로 테스트에서만 로그 경로를 임시 디렉터리로 바꿨다. 런타임 설정은 그대로 둔다.
+
 [이슈 #3]: https://github.com/beerjoa/fastapi-postgresql-boilerplate/issues/3
 [이슈 #4]: https://github.com/beerjoa/fastapi-postgresql-boilerplate/issues/4
 [이슈 #10]: https://github.com/beerjoa/fastapi-postgresql-boilerplate/issues/10

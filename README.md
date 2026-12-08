@@ -64,7 +64,7 @@ it was powerful for building data-driven applications using schema for data vali
 
 ## Getting Started
 
-Every command below except `build` and `run` is executed in a docker container.
+Run the app with Docker Compose. Run the test suite from the repository root against a separate local PostgreSQL instance.
 
 ### Set Environment Variables
 
@@ -93,7 +93,7 @@ $ docker compose exec app <command>
 
 ### Migrate database
 
-**before test or use the app, you need to migrate the database.**
+Apply the migrations before using the app. Pytest migrates its own database.
 
 ```bash
 # init User table
@@ -102,10 +102,17 @@ $ docker compose exec app poetry run alembic upgrade head
 
 ### Test
 
+Use a dedicated PostgreSQL instance on numeric loopback. Create a new empty database named `accounts_p0_test_<suffix>` for each test run. Use a disposable test role with permission to migrate that database. Never aim these commands at a shared or deployed database.
+
+From the repository root, install the locked dependencies with `poetry install --no-root`. Ensure runtime database overrides such as `DB_URL` and `PG*` variables are not exported. Set the test URL and approve its database name explicitly:
+
 ```bash
-# Run unit tests using pytest
-$ docker compose exec app poetry run pytest
+export TEST_DB_URL='postgresql+asyncpg://user:password@127.0.0.1:55432/accounts_p0_test_local'
+export TEST_DB_APPROVED_NAME=accounts_p0_test_local
+poetry run python -m pytest -q
 ```
+
+Pytest applies Alembic and resets the test data between cases. It leaves the migrated database in place. Use a different fresh database to rerun the suite with `TEST_DB_SCHEMA_VARIANT=historical_unique_indexes` or to run a single test.
 
 ### Lint and format
 
