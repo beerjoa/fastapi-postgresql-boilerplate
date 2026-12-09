@@ -50,25 +50,6 @@ class UsersService(BaseService):
         )
 
     @return_service
-    async def get_user_by_token(
-        self,
-        token_user: User,
-    ) -> ServiceResult:
-        if not token_user:
-            return response_4xx(
-                status_code=HTTP_400_BAD_REQUEST,
-                context={"reason": constant.FAIL_VALIDATION_MATCHED_USER_TOKEN},
-            )
-
-        return dict(
-            status_code=HTTP_200_OK,
-            content={
-                "message": constant.SUCCESS_MATCHED_USER_TOKEN,
-                "data": jsonable_encoder(UserOutData.model_validate(token_user)),
-            },
-        )
-
-    @return_service
     async def signup_user(
         self,
         user_in: UserInCreate,

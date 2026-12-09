@@ -1,58 +1,24 @@
 from collections.abc import Callable
 
-from fastapi import Depends, Request, Security
+from fastapi import Depends, Security
 from fastapi.exceptions import HTTPException
-from fastapi.security import APIKeyHeader
 from starlette.status import HTTP_400_BAD_REQUEST, HTTP_403_FORBIDDEN
 
+from app.api.dependencies.auth_header import AUTH_HEADER_KEY, RWAPIKeyHeader, get_auth_token_from_header
 from app.api.dependencies.database import get_repository
-from app.core import constant, settings
+from app.core import constant
 from app.core.config import get_app_settings
 from app.core.settings.app import AppSettings
 from app.core.token import get_user_from_token
 from app.database.repositories.users import UsersRepository
 from app.models.user import User
 
-AUTH_HEADER_KEY = settings.auth_header_key
-
-
-class RWAPIKeyHeader(APIKeyHeader):
-    async def __call__(self, request: Request) -> str | None:
-        try:
-            return await super().__call__(request)
-        except HTTPException as auth_exc:
-            raise HTTPException(
-                status_code=auth_exc.status_code,
-                detail=constant.FAIL_AUTH_CHECK,
-            )
-
 
 def _get_auth_header_retriever(
     *,
     required: bool = True,
 ) -> Callable:
-    return _get_auth_from_header if required else _get_auth_from_header_optional
-
-
-def _get_auth_from_header(
-    api_key: str = Security(RWAPIKeyHeader(name=AUTH_HEADER_KEY)),
-    settings: AppSettings = Depends(get_app_settings),
-) -> str:
-    try:
-        token_prefix, token = api_key.split(" ")
-    except ValueError:
-        raise HTTPException(
-            status_code=HTTP_403_FORBIDDEN,
-            detail=constant.FAIL_AUTH_INVALID_TOKEN_PREFIX,
-        )
-
-    if token_prefix != settings.jwt_token_prefix:
-        raise HTTPException(
-            status_code=HTTP_403_FORBIDDEN,
-            detail=constant.FAIL_AUTH_INVALID_TOKEN_PREFIX,
-        )
-
-    return token
+    return get_auth_token_from_header if required else _get_auth_from_header_optional
 
 
 def _get_auth_from_header_optional(
@@ -60,7 +26,7 @@ def _get_auth_from_header_optional(
     settings: AppSettings = Depends(get_app_settings),
 ) -> str:
     if auth:
-        return _get_auth_from_header(api_key=auth, settings=settings)
+        return get_auth_token_from_header(api_key=auth, settings=settings)
 
     return ""
 

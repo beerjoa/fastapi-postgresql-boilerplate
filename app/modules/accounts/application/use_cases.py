@@ -1,24 +1,50 @@
 from collections.abc import Callable
 
 from app.modules.accounts.application.dto import AccountView, ListAccounts
-from app.modules.accounts.application.ports import AccountUnitOfWork
+from app.modules.accounts.application.ports import (
+    AccountUnitOfWork,
+    ActiveAccountNotFound,
+    TokenService,
+)
+from app.modules.accounts.domain.model import Account
+from app.modules.accounts.public import AuthenticatedPrincipal
+
+
+def _view(a: Account) -> AccountView:
+    return AccountView(
+        id=a.id,
+        username=a.username,
+        email=a.email,
+        created_at=a.created_at,
+        updated_at=a.updated_at,
+        deleted_at=a.deleted_at,
+    )
 
 
 class AccountUseCases:
-    def __init__(self, unit_of_work: Callable[[], AccountUnitOfWork]) -> None:
+    def __init__(self, unit_of_work: Callable[[], AccountUnitOfWork], tokens: TokenService) -> None:
         self._unit_of_work = unit_of_work
+        self._tokens = tokens
 
     async def list_accounts(self, query: ListAccounts) -> list[AccountView]:
         async with self._unit_of_work() as uow:  # a read: never committed
             accounts = await uow.accounts.list_page(query.skip, query.limit)
-        return [
-            AccountView(
-                id=a.id,
-                username=a.username,
-                email=a.email,
-                created_at=a.created_at,
-                updated_at=a.updated_at,
-                deleted_at=a.deleted_at,
-            )
-            for a in accounts
-        ]
+        return [_view(a) for a in accounts]
+
+    async def resolve_legacy_account(self, token: str) -> AccountView:
+        """Legacy ``/auth/info`` rules: the account is found by the e-mail claim alone; the id claim is not consulted."""
+        claims = self._tokens.decode_legacy(token)  # a bad credential never opens storage
+        async with self._unit_of_work() as uow:
+            account = await uow.accounts.find_active_by_email(claims.email)
+            if account is None:
+                raise ActiveAccountNotFound()
+        return _view(account)
+
+    async def authenticate_principal(self, token: str) -> AuthenticatedPrincipal:
+        """Strict contract for future consumers: the active row of the claimed id must still carry the claimed e-mail."""
+        claims = self._tokens.decode_strict(token)
+        async with self._unit_of_work() as uow:
+            account = await uow.accounts.find_active_by_id(claims.account_id)
+            if account is None or account.email != claims.email:
+                raise ActiveAccountNotFound()
+        return AuthenticatedPrincipal(account_id=claims.account_id)

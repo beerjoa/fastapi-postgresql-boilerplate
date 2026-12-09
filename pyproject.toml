@@ -93,6 +93,7 @@ forbidden_modules = [
     "pydantic",
     "pydantic_settings",
     "sqlalchemy",
+    "jose",
 ]
 
 [[tool.importlinter.contracts]]
@@ -116,6 +117,7 @@ forbidden_modules = [
     "pydantic",
     "pydantic_settings",
     "sqlalchemy",
+    "jose",
 ]
 
 [[tool.importlinter.contracts]]
@@ -150,6 +152,7 @@ forbidden_modules = [
     "app.models",
     "app.database",
     "sqlalchemy",
+    "jose",
 ]
 
 [[tool.importlinter.contracts]]

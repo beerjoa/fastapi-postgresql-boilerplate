@@ -10,7 +10,7 @@ from app.database.events import close_db_connection, connect_to_db
 def create_start_app_handler(app: FastAPI, settings: AppSettings) -> Callable:
     async def start_app() -> None:
         await connect_to_db(app, settings)
-        app.state.account_use_cases = build_account_use_cases(app.state.pool)
+        app.state.account_use_cases = build_account_use_cases(app.state.pool, str(settings.secret_key.get_secret_value()))
 
     return start_app
 

@@ -11,6 +11,14 @@ class ListAccounts:
 
 
 @dataclass(frozen=True, slots=True)
+class TokenClaims:
+    """The identity a token asserts; resolved against storage by the use case, never trusted on its own."""
+
+    account_id: int
+    email: str
+
+
+@dataclass(frozen=True, slots=True)
 class AccountView:
     """Public account fields only (legacy ``UserBase``); never credentials."""
 

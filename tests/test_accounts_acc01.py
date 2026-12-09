@@ -101,7 +101,7 @@ def _use_cases(rows: list[Account], error: Exception | None = None) -> tuple[Acc
         made.append(FakeUnitOfWork(FakeRepository(rows, error)))
         return made[-1]
 
-    return AccountUseCases(factory), made
+    return AccountUseCases(factory, SimpleNamespace()), made  # listing never reads tokens
 
 
 @pytest.mark.asyncio
@@ -206,7 +206,7 @@ def _seed(engine) -> None:
 def _use_cases_from_session_factory(session_factory) -> AccountUseCases:
     from app.composition import build_account_use_cases
 
-    return build_account_use_cases(session_factory)
+    return build_account_use_cases(session_factory, "synthetic-key")
 
 
 def _as_tuple(row) -> tuple:
@@ -370,6 +370,9 @@ def test_import_contracts_pass_on_an_untouched_isolated_copy(tmp_path: Path) -> 
         pytest.param(APPLICATION_CONTRACT, f"{ACC}/application/use_cases.py", "import sqlalchemy.ext.asyncio", id="application-sqlalchemy"),
         pytest.param(APPLICATION_CONTRACT, f"{ACC}/application/use_cases.py", "from fastapi import Depends", id="application-fastapi"),
         pytest.param(APPLICATION_CONTRACT, f"{ACC}/application/dto.py", "import pydantic", id="application-pydantic"),
+        pytest.param(DOMAIN_CONTRACT, f"{ACC}/domain/model.py", "import jose", id="domain-jose"),
+        pytest.param(APPLICATION_CONTRACT, f"{ACC}/application/use_cases.py", "import jose", id="application-jose"),
+        pytest.param(PRESENTATION_CONTRACT, f"{ACC}/presentation/v1/auth.py", "import jose", id="presentation-jose"),
         pytest.param(APPLICATION_CONTRACT, f"{ACC}/application/use_cases.py", "from app.modules.accounts.infrastructure import persistence", id="application-imports-adapter"),
         pytest.param(APPLICATION_CONTRACT, f"{ACC}/application/use_cases.py", "from app.api.v1 import users", id="application-legacy-api"),
         pytest.param(APPLICATION_CONTRACT, f"{ACC}/application/use_cases.py", "from app.services import users", id="application-legacy-service"),

@@ -22,30 +22,42 @@ _users = table(
 )
 
 
+def _account(r) -> Account:
+    return Account(
+        id=None if r.id is None else AccountId(r.id),
+        username=r.username,
+        email=r.email,
+        created_at=r.created_at,
+        updated_at=r.updated_at,
+        deleted_at=r.deleted_at,
+    )
+
+
 class SqlAlchemyAccountRepository:
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
 
     async def list_page(self, skip: int, limit: int) -> list[Account]:
         query = select(*_users.c).offset(skip).limit(limit)  # same shape as legacy: no ORDER BY, no filter
-        failed = False
+        return [_account(r) for r in await self._all(query)]
+
+    async def find_active_by_email(self, email: str) -> Account | None:
+        # Legacy shape: first matching row, no ORDER BY and no LIMIT.
+        rows = await self._all(select(*_users.c).where(_users.c.email == email, _users.c.deleted_at.is_(None)))
+        return _account(rows[0]) if rows else None
+
+    async def find_active_by_id(self, account_id: int) -> Account | None:
+        rows = await self._all(select(*_users.c).where(_users.c.id == account_id, _users.c.deleted_at.is_(None)))
+        return _account(rows[0]) if rows else None
+
+    async def _all(self, query):
         try:
             rows = (await self._session.execute(query)).all()
         except DatabaseError:  # narrow like legacy: other driver errors (e.g. negative OFFSET/LIMIT) propagate unchanged
-            failed = True
-        if failed:  # raised outside ``except`` so the driver error (SQL, parameters) is not chained
-            raise AccountReadError()
-        return [
-            Account(
-                id=None if r.id is None else AccountId(r.id),
-                username=r.username,
-                email=r.email,
-                created_at=r.created_at,
-                updated_at=r.updated_at,
-                deleted_at=r.deleted_at,
-            )
-            for r in rows
-        ]
+            pass
+        else:
+            return rows
+        raise AccountReadError()  # outside ``except`` so the driver error (SQL, parameters) is not chained
 
 
 class SqlAlchemyAccountUnitOfWork:
