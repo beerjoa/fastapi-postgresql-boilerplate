@@ -4,36 +4,13 @@ from starlette.status import HTTP_200_OK
 from app.api.dependencies.auth import get_current_user_auth
 from app.api.dependencies.database import get_repository
 from app.api.dependencies.service import get_service
-from app.api.dependencies.users import get_users_filters
 from app.database.repositories.users import UsersRepository
 from app.models.user import User
-from app.schemas.user import UserInUpdate, UserResponse, UsersFilters
+from app.schemas.user import UserInUpdate, UserResponse
 from app.services.users import UsersService
 from app.utils import ERROR_RESPONSES, handle_result
 
 router = APIRouter()
-
-
-@router.get(
-    "",
-    status_code=HTTP_200_OK,
-    response_model=UserResponse,
-    responses=ERROR_RESPONSES,
-    name="users:all",
-)
-async def read_users(
-    *,
-    users_service: UsersService = Depends(get_service(UsersService)),
-    users_repo: UsersRepository = Depends(get_repository(UsersRepository)),
-    users_filters: UsersFilters = Depends(get_users_filters),
-):
-    result = await users_service.get_users(
-        users_repo=users_repo,
-        users_filters=users_filters,
-    )
-
-    return await handle_result(result)
-
 
 @router.get(
     "/{user_id}",

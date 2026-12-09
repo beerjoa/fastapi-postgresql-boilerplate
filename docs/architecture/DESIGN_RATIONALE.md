@@ -80,6 +80,22 @@ PR #6·#8·#9·#11·#12·#14·#16·#18·#20·#21·#23에서 공개 댓글·리�
 
 저장소 `DatabaseError`는 기존 500과 `app_exception`·`context` 객체를 유지한다. `context.reason`과 `context.code`는 고정 문구 `Database error`와 `database_error`를 반환한다. 드라이버 메시지·오류 코드·SQL·파라미터는 내보내지 않는다. 정상 경로, 잘못된 요청·인증, 다른 예외 매핑, 운영 로그 설정은 변경하지 않았다. 두 보안 예외를 되돌려 이전 내부 값을 다시 반환하는 빌드는 롤백에 사용하지 않는다.
 
+## P1 결정 기록
+
+### ACC-01. 공개 목록에 필요한 열만 조회한다
+
+목록 어댑터는 SQLAlchemy의 조회 표현식으로 `users`의 공개 열 여섯 개만 읽는다. 계정 조회에 레거시 ORM을 재사용하면 인증·해시 코드와 연결되고, 목록에 필요 없는 자격 증명 열까지 읽게 된다. 새 테이블을 선언하거나 DDL을 적용하지 않고 기존 드라이버의 시각 값을 그대로 받아, 어댑터에서 엔티티로, Application에서 `AccountView`로 변환한다.
+
+조립에는 기존 세션 팩토리를 사용한다. 작업 단위는 호출마다 새 세션을 열고 읽기 후 커밋하지 않고 정리한다. `import-linter`는 개발·CI에만 추가한다. 기존 런타임 패키지 버전은 유지한다. 이 작업만 적용할 때는 HTTP 등록이 바뀌지 않는다.
+
+### ACC-02. 공개 목록 한 경로만 교체한다
+
+신규 라우터는 조립부가 제공한 유스케이스를 호출하고, 나머지 여섯 라우트는 기존 저장소·서비스를 사용한다. 웹 경계에서만 기존 `UserResponse`·`UserOutData`와 공용 HTTP 오류 헬퍼를 재사용한다. 이 호환 장치로 OpenAPI의 모델 이름, `Z` 타임스탬프 표기, 본문 키를 유지한다. 새 import 계약은 웹 계층이 목록 어댑터나 레거시 저장소에 직접 연결되는 것을 막는다.
+
+공개 조회, 미정렬, 삭제 행 포함, 빈 목록 404와 음수 페이징의 비-JSON 500은 호환 동작이다. 별도 정책 결정 없이 바꾸지 않는다. 빈 목록은 더 이상 `ServiceResult`를 거치지 않아 그 래퍼의 오류 로그를 남기지 않는다. HTTP 응답은 동일하다.
+
+롤백 단위는 `ACC-02` 전체다. 이 커밋을 되돌리면 등록뿐 아니라 제거된 목록 전용 레거시 호출도 복구된다. `ACC-01`, 공용 세션 팩토리 및 P0의 응답 보호를 되돌리거나 DDL을 실행할 필요가 없다.
+
 [이슈 #3]: https://github.com/beerjoa/fastapi-postgresql-boilerplate/issues/3
 [이슈 #4]: https://github.com/beerjoa/fastapi-postgresql-boilerplate/issues/4
 [이슈 #10]: https://github.com/beerjoa/fastapi-postgresql-boilerplate/issues/10

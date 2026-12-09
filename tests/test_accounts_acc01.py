@@ -180,7 +180,6 @@ async def probe(db, target) -> AsyncGenerator[Probe]:
         return session
 
     result.factory = counting_factory  # type: ignore[attr-defined]
-    result.pool_factory = pool_factory  # type: ignore[attr-defined]
     event.listen(engine.sync_engine, "commit", lambda conn: setattr(result, "commits", result.commits + 1))
     event.listen(engine.sync_engine, "before_cursor_execute", lambda conn, cur, stmt, *a: result.statements.append(stmt))
     try:
@@ -214,24 +213,19 @@ def _as_tuple(row) -> tuple:
     return (row.id, row.username, row.email, row.created_at, row.updated_at, row.deleted_at)
 
 
-# --- Legacy comparator: the ONLY place that touches the legacy list repository. Replace it (e.g. with a
-# --- recorded snapshot) when ACC-02 removes ``UsersRepository.get_filtered_users``.
-async def legacy_list(pool_factory, skip: int, limit: int) -> list[tuple]:
-    from app.database.repositories.users import UsersRepository
-
-    async with pool_factory() as session:
-        return [_as_tuple(u) for u in await UsersRepository(session).get_filtered_users(skip=skip, limit=limit)]
-
-
 @pytest.mark.asyncio
-@pytest.mark.parametrize("skip,limit", [(0, 100), (0, 2), (1, 2), (3, 100), (10, 5), (0, 0)])
-async def test_sql_list_matches_legacy_repository_for_the_same_paging(db, probe: Probe, skip: int, limit: int) -> None:
+@pytest.mark.parametrize("skip,limit,count", [(0, 100, 5), (0, 2, 2), (1, 2, 2), (3, 100, 2), (10, 5, 0), (0, 0, 0)])
+async def test_sql_list_returns_a_page_of_public_views(db, probe: Probe, skip: int, limit: int, count: int) -> None:
     _seed(db)
-    legacy = await legacy_list(probe.pool_factory, skip, limit)
+    with db.connect() as conn:
+        stored = set(conn.execute(text("SELECT id, username, email, created_at, updated_at, deleted_at FROM users")).all())
 
     views = await _use_cases_from_session_factory(probe.factory).list_accounts(ListAccounts(skip=skip, limit=limit))
 
-    assert [_as_tuple(v) for v in views] == legacy
+    # Pagination has no ordering contract; compare values, not positions.
+    returned = {_as_tuple(v) for v in views}
+    assert len(views) == len(returned) == count
+    assert returned <= stored
     assert all(isinstance(v, AccountView) for v in views)
     assert probe.idle()
 
@@ -253,18 +247,14 @@ async def test_sql_query_reads_public_columns_only_without_filter_order_or_commi
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("skip,limit", [(-1, 10), (0, -1)])
-async def test_negative_paging_fails_in_the_database_like_legacy_and_is_cleaned_up(db, probe: Probe, skip: int, limit: int) -> None:
+async def test_negative_paging_keeps_the_legacy_error_category_and_cleans_up(db, probe: Probe, skip: int, limit: int) -> None:
     from sqlalchemy.exc import DatabaseError, DBAPIError
 
     _seed(db)
-    with pytest.raises(DBAPIError) as legacy:
-        await legacy_list(probe.pool_factory, skip, limit)
-    assert not isinstance(legacy.value, DatabaseError)  # so legacy's DatabaseError-only handler does not translate it either
-
     use_cases = _use_cases_from_session_factory(probe.factory)
     with pytest.raises(DBAPIError) as info:
         await use_cases.list_accounts(ListAccounts(skip=skip, limit=limit))
-    assert isinstance(info.value, type(legacy.value)) and not isinstance(info.value, DatabaseError)  # same untranslated behavior
+    assert not isinstance(info.value, DatabaseError)  # this must not take the sanitized DB 500 path
     assert probe.commits == 0 and probe.idle()  # session rolled back and released on the error path
 
     assert len(await use_cases.list_accounts(ListAccounts())) == 5  # pool and adapter are usable afterwards
@@ -326,6 +316,9 @@ DOMAIN_CONTRACT = "accounts domain is pure and inward-only"
 APPLICATION_CONTRACT = "accounts application is framework-free and inward-only"
 INFRASTRUCTURE_CONTRACT = "accounts infrastructure has no HTTP or legacy business imports"
 MODULES_CONTRACT = "modules never import the composition root or the app entry point"
+PRESENTATION_CONTRACT = "accounts presentation reaches data only through application"
+PRESENTATION_DOMAIN_CONTRACT = "accounts presentation does not import domain entities directly"
+HTTP_CONTRACT = "legacy HTTP does not assemble account persistence"
 ACC = "app/modules/accounts"
 
 
@@ -347,7 +340,15 @@ def _isolated_copy(tmp_path: Path) -> Path:
 def test_import_contracts_pass_on_the_repository_without_a_database() -> None:
     result = _lint(REPO_ROOT)
     assert result.returncode == 0, result.stdout + result.stderr
-    for name in (DOMAIN_CONTRACT, APPLICATION_CONTRACT, INFRASTRUCTURE_CONTRACT, MODULES_CONTRACT):
+    for name in (
+        DOMAIN_CONTRACT,
+        APPLICATION_CONTRACT,
+        INFRASTRUCTURE_CONTRACT,
+        MODULES_CONTRACT,
+        PRESENTATION_CONTRACT,
+        PRESENTATION_DOMAIN_CONTRACT,
+        HTTP_CONTRACT,
+    ):
         assert f"{name} KEPT" in result.stdout
 
 
@@ -379,6 +380,10 @@ def test_import_contracts_pass_on_an_untouched_isolated_copy(tmp_path: Path) -> 
         pytest.param(INFRASTRUCTURE_CONTRACT, f"{ACC}/infrastructure/persistence.py", "from app.models import user", id="infrastructure-legacy-orm"),
         pytest.param(MODULES_CONTRACT, f"{ACC}/infrastructure/persistence.py", "from app import composition", id="module-imports-composition"),
         pytest.param(MODULES_CONTRACT, f"{ACC}/application/dto.py", "from app import main", id="module-imports-main"),
+        pytest.param(APPLICATION_CONTRACT, f"{ACC}/application/use_cases.py", "from app.modules.accounts.presentation.v1 import users", id="application-imports-presentation"),
+        pytest.param(PRESENTATION_CONTRACT, f"{ACC}/presentation/v1/users.py", "from app.modules.accounts.infrastructure import persistence", id="presentation-imports-adapter"),
+        pytest.param(PRESENTATION_DOMAIN_CONTRACT, f"{ACC}/presentation/v1/users.py", "from app.modules.accounts.domain.model import Account", id="presentation-imports-domain"),
+        pytest.param(HTTP_CONTRACT, "app/api/v1/__init__.py", "from app.modules.accounts.infrastructure import persistence", id="legacy-http-imports-adapter"),
     ],
 )
 def test_injected_boundary_violation_fails_the_import_contracts_in_an_isolated_copy(tmp_path: Path, contract: str, target: str, line: str) -> None:

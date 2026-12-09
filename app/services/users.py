@@ -10,7 +10,6 @@ from starlette.status import (
 )
 
 from app.api.dependencies.database import get_repository
-from app.api.dependencies.users import get_users_filters
 from app.core import constant, token
 from app.database.repositories.users import UsersRepository
 from app.models.user import User
@@ -21,7 +20,6 @@ from app.schemas.user import (
     UserInUpdate,
     UserOutData,
     UserResponse,
-    UsersFilters,
 )
 from app.services.base import BaseService
 from app.utils import ServiceResult, response_4xx, return_service
@@ -67,28 +65,6 @@ class UsersService(BaseService):
             content={
                 "message": constant.SUCCESS_MATCHED_USER_TOKEN,
                 "data": jsonable_encoder(UserOutData.model_validate(token_user)),
-            },
-        )
-
-    @return_service
-    async def get_users(
-        self,
-        users_filters: UsersFilters = Depends(get_users_filters),
-        users_repo: UsersRepository = Depends(get_repository(UsersRepository)),
-    ) -> UserResponse:
-        users = await users_repo.get_filtered_users(skip=users_filters.skip, limit=users_filters.limit)
-
-        if not users:
-            return response_4xx(
-                status_code=HTTP_404_NOT_FOUND,
-                context={"reason": constant.FAIL_VALIDATION_MATCHED_FILTERED_USERS},
-            )
-
-        return dict(
-            status_code=HTTP_200_OK,
-            content={
-                "message": constant.SUCCESS_GET_USERS,
-                "data": jsonable_encoder([UserOutData.model_validate(user) for user in users]),
             },
         )
 

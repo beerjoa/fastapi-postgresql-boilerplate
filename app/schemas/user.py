@@ -49,11 +49,6 @@ class UserInUpdate(UserInCreate):
     email: str | None = None
 
 
-class UsersFilters(BaseModel):
-    skip: int | None = 0
-    limit: int | None = 100
-
-
 class UserTokenData(BaseModel):
     access_token: str | None = None
     token_type: str | None = None

@@ -43,8 +43,9 @@ OPENAPI = {
 
 
 async def test_runtime_route_table_has_exactly_the_seven_documented_routes(initialized_app) -> None:
-    found = {(method, route.path, route.name) for route in initialized_app.routes if route.path.startswith("/api") for method in (route.methods or ())}
-    assert found == ROUTES
+    found = [(method, route.path, route.name) for route in initialized_app.routes if route.path.startswith("/api") for method in (route.methods or ())]
+    assert len(found) == len(ROUTES)
+    assert set(found) == ROUTES
 
 
 async def test_openapi_describes_the_seven_routes(client) -> None:
@@ -60,3 +61,10 @@ async def test_openapi_describes_the_seven_routes(client) -> None:
         assert ref == (f"#/components/schemas/{body}" if body else None)
         assert op["responses"][ok]["content"]["application/json"]["schema"] == {"$ref": "#/components/schemas/UserResponse"}
         assert op.get("security") == ([{"RWAPIKeyHeader": []}] if secured else None)
+
+    listing = spec["paths"]["/api/v1/users"]["get"]
+    assert set(listing["responses"]) == {"200", "400", "422", "500"}
+    assert {p["name"]: (p["schema"]["default"], p["schema"]["anyOf"]) for p in listing["parameters"]} == {
+        "skip": (0, [{"type": "integer"}, {"type": "null"}]),
+        "limit": (100, [{"type": "integer"}, {"type": "null"}]),
+    }

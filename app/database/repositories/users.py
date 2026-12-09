@@ -45,19 +45,6 @@ class UsersRepository(BaseRepository):
         return result.User if result is not None else result
 
     @db_error_handler
-    async def get_filtered_users(
-        self,
-        *,
-        skip: int = 0,
-        limit: int = 100,
-    ) -> list[User]:
-        query = select(User).offset(skip).limit(limit)
-
-        raw_results = await self.connection.execute(query)
-        results = raw_results.scalars().all()
-        return results
-
-    @db_error_handler
     async def signup_user(self, *, user_in: UserInCreate) -> User:
         user_in_db_obj = UserInDB(
             username=user_in.username,
