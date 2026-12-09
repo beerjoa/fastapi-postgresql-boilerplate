@@ -23,3 +23,9 @@ class Account:
     @property
     def is_active(self) -> bool:
         return self.deleted_at is None
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class Credential:
+    salt: str
+    digest: str | None

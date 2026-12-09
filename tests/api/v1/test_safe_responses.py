@@ -33,7 +33,16 @@ async def test_delete_only_returns_public_user_fields(client: AsyncClient):
 
 
 @pytest.mark.asyncio
-async def test_database_error_retains_500_envelope_without_driver_details(client: AsyncClient, monkeypatch: pytest.MonkeyPatch):
+@pytest.mark.parametrize(
+    ("method", "path", "request_args"),
+    [
+        pytest.param("GET", "/api/v1/users", {}, id="list"),
+        pytest.param("POST", "/api/v1/auth/signin", {"json": {"email": "sample@example.test", "password": "sample"}}, id="signin"),
+    ],
+)
+async def test_database_error_retains_500_envelope_without_driver_details(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch, method: str, path: str, request_args: dict
+):
     async def fail_execute(_session, _statement):
         error = RuntimeError("synthetic driver error")
         error.__context__ = RuntimeError("synthetic driver context")
@@ -41,7 +50,7 @@ async def test_database_error_retains_500_envelope_without_driver_details(client
 
     monkeypatch.setattr(AsyncSession, "execute", fail_execute)
 
-    response = await client.get("/api/v1/users")
+    response = await client.request(method, path, **request_args)
 
     assert response.status_code == 500
     assert response.json() == {

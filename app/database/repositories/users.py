@@ -10,10 +10,6 @@ class UsersRepository(BaseRepository):
     def __init__(self, conn: AsyncConnection) -> None:
         super().__init__(conn)
 
-    async def get_user_password_validation(self, *, user: User, password: str) -> bool:
-        user_password_checked = user.check_password(password=password)
-        return user_password_checked
-
     @db_error_handler
     async def get_user_by_email(self, *, email: str) -> User:
         query = select(User).where(and_(User.email == email, User.deleted_at.is_(None)))

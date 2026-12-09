@@ -10,6 +10,7 @@ from app.modules.accounts.application.ports import InvalidCredentials
 # Same values as ``app.core.token``; that module cannot be imported from here (it pulls in legacy schemas/models).
 ALGORITHM = "HS256"
 JWT_SUBJECT = "access"
+ACCESS_TOKEN_EXPIRE_SECONDS = 30 * 60
 
 
 class _IdentityClaims(BaseModel):
@@ -30,6 +31,10 @@ class JoseTokenService:
     def __init__(self, secret_key: str, now: Callable[[], int] = _utc_now_seconds) -> None:
         self._secret_key = secret_key
         self._now = now
+
+    def issue(self, *, account_id: int, username: str, email: str) -> str:
+        claims = {"id": account_id, "username": username, "email": email, "sub": JWT_SUBJECT, "exp": self._now() + ACCESS_TOKEN_EXPIRE_SECONDS}
+        return jwt.encode(claims, self._secret_key, algorithm=ALGORITHM)
 
     def decode_legacy(self, token: str) -> TokenClaims:
         """Same rules as ``app.core.token.get_user_from_token``: ``exp`` optional, ``sub`` ignored, claims coerced.

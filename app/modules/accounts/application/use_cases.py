@@ -1,9 +1,11 @@
 from collections.abc import Callable
 
-from app.modules.accounts.application.dto import AccountView, ListAccounts
+from app.modules.accounts.application.dto import AccountView, AuthResult, ListAccounts, SignIn
 from app.modules.accounts.application.ports import (
     AccountUnitOfWork,
     ActiveAccountNotFound,
+    InvalidPassword,
+    PasswordHasher,
     TokenService,
 )
 from app.modules.accounts.domain.model import Account
@@ -22,9 +24,23 @@ def _view(a: Account) -> AccountView:
 
 
 class AccountUseCases:
-    def __init__(self, unit_of_work: Callable[[], AccountUnitOfWork], tokens: TokenService) -> None:
+    def __init__(self, unit_of_work: Callable[[], AccountUnitOfWork], tokens: TokenService, passwords: PasswordHasher) -> None:
         self._unit_of_work = unit_of_work
         self._tokens = tokens
+        self._passwords = passwords
+
+    async def sign_in(self, command: SignIn) -> AuthResult:
+        async with self._unit_of_work() as uow:
+            match = await uow.accounts.find_sign_in_account(command.email)
+        if match is None:
+            raise ActiveAccountNotFound()
+        account, credential = match
+        if not self._passwords.verify(command.password, credential):
+            raise InvalidPassword()
+
+        assert account.id is not None
+        token = self._tokens.issue(account_id=account.id, username=account.username, email=account.email)
+        return AuthResult(account=_view(account), access_token=token)
 
     async def list_accounts(self, query: ListAccounts) -> list[AccountView]:
         async with self._unit_of_work() as uow:  # a read: never committed

@@ -14,7 +14,7 @@ def _get_account_use_cases(request: Request) -> AccountUseCases:
 
 _current_account = create_legacy_account_dependency(_get_account_use_cases, get_auth_token_from_header)
 api_router = APIRouter()
-api_router.include_router(create_auth_router(_current_account), prefix="/auth", tags=["auth"])
+api_router.include_router(create_auth_router(_get_account_use_cases, _current_account), prefix="/auth", tags=["auth"])
 api_router.include_router(auth.router, prefix="/auth", tags=["auth"])
 api_router.include_router(create_users_router(_get_account_use_cases, _current_account), prefix="/users", tags=["users"])
 api_router.include_router(users.router, prefix="/users", tags=["users"])

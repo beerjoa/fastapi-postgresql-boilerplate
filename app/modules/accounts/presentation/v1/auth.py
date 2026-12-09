@@ -7,11 +7,11 @@ from fastapi.responses import JSONResponse
 from starlette.status import HTTP_200_OK, HTTP_400_BAD_REQUEST, HTTP_403_FORBIDDEN, HTTP_500_INTERNAL_SERVER_ERROR
 
 from app.core import constant
-from app.modules.accounts.application.dto import AccountView
-from app.modules.accounts.application.ports import AccountReadError, ActiveAccountNotFound, InvalidCredentials
+from app.modules.accounts.application.dto import AccountView, SignIn
+from app.modules.accounts.application.ports import AccountReadError, ActiveAccountNotFound, InvalidCredentials, InvalidPassword
 from app.modules.accounts.application.use_cases import AccountUseCases
-from app.schemas.user import UserOutData, UserResponse
-from app.utils.app_exceptions import ERROR_RESPONSES, AppExceptionCase
+from app.schemas.user import UserAuthOutData, UserInSignIn, UserOutData, UserResponse, UserTokenData
+from app.utils.app_exceptions import ERROR_RESPONSES, AppExceptionCase, response_4xx
 
 
 def create_legacy_account_dependency(
@@ -39,7 +39,10 @@ def create_legacy_account_dependency(
     return current_account
 
 
-def create_router(current_account: Callable[..., Awaitable[AccountView]]) -> APIRouter:
+def create_router(
+    get_accounts: Callable[[Request], AccountUseCases],
+    current_account: Callable[..., Awaitable[AccountView]],
+) -> APIRouter:
     router = APIRouter()
 
     @router.get(
@@ -59,5 +62,32 @@ def create_router(current_account: Callable[..., Awaitable[AccountView]]) -> API
         return JSONResponse(
             content={"message": constant.SUCCESS_MATCHED_USER_TOKEN, "data": jsonable_encoder(UserOutData.model_validate(account))},
         )
+
+    @router.post(
+        path="/signin",
+        status_code=HTTP_200_OK,
+        response_model=UserResponse,
+        responses=ERROR_RESPONSES,
+        name="auth:signin",
+    )
+    async def signin_user(user_in: UserInSignIn, accounts: AccountUseCases = Depends(get_accounts)) -> JSONResponse:
+        """
+        Create new users.
+        """
+        try:
+            result = await accounts.sign_in(SignIn(email=user_in.email, password=user_in.password))
+        except ActiveAccountNotFound:
+            raise response_4xx(status_code=HTTP_400_BAD_REQUEST, context={"reason": constant.FAIL_VALIDATION_MATCHED_USER_EMAIL}) from None
+        except InvalidPassword:
+            raise response_4xx(status_code=HTTP_400_BAD_REQUEST, context={"reason": constant.FAIL_VALIDATION_USER_WRONG_PASSWORD}) from None
+        except AccountReadError as error:
+            raise AppExceptionCase(
+                status_code=HTTP_500_INTERNAL_SERVER_ERROR,
+                context={"reason": error.reason, "code": error.code},
+            ) from None
+
+        data = UserAuthOutData.model_validate(result.account)
+        data.token = UserTokenData(access_token=result.access_token, token_type="bearer")
+        return JSONResponse(content={"message": constant.SUCCESS_SIGN_IN, "data": jsonable_encoder(data)})
 
     return router

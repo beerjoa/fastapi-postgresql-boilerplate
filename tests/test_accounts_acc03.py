@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from dataclasses import FrozenInstanceError, dataclass, field, fields
 from datetime import UTC, datetime
+from types import SimpleNamespace
 
 import pytest
 from jose import jwt
@@ -243,7 +244,7 @@ def _fixture(rows: list[Account], tokens: FakeTokens, error: Exception | None = 
         made.append(FakeUnitOfWork(FakeRepository(rows, error)))
         return made[-1]
 
-    return AccountUseCases(factory, tokens), made
+    return AccountUseCases(factory, tokens, SimpleNamespace()), made
 
 
 def _view(a: Account) -> AccountView:
@@ -362,7 +363,6 @@ async def test_the_legacy_email_lookup_is_unaffected_by_the_strict_policy() -> N
 
 from sqlalchemy import text  # noqa: E402
 
-from app.composition import build_account_use_cases  # noqa: E402
 from app.modules.accounts.infrastructure.persistence import SqlAlchemyAccountUnitOfWork  # noqa: E402
 from tests import test_accounts_acc01 as acc01  # noqa: E402
 from tests.test_accounts_acc01 import Probe, _seed  # noqa: E402
@@ -405,6 +405,8 @@ async def test_sql_lookups_return_active_rows_only_with_public_columns_and_no_co
 
 @pytest.mark.asyncio
 async def test_sql_end_to_end_strict_authentication_against_real_rows(db, probe: Probe) -> None:
+    from app.composition import build_account_use_cases
+
     _seed(db)
     ids = _ids(db)
     use_cases = build_account_use_cases(probe.factory, KEY)
@@ -426,6 +428,8 @@ async def test_sql_end_to_end_strict_authentication_against_real_rows(db, probe:
 
 @pytest.mark.asyncio
 async def test_sql_end_to_end_legacy_resolution_ignores_id_and_exp_rules(db, probe: Probe) -> None:
+    from app.composition import build_account_use_cases
+
     _seed(db)
     ids = _ids(db)
     use_cases = build_account_use_cases(probe.factory, KEY)
@@ -450,6 +454,8 @@ async def test_database_error_in_a_lookup_is_sanitized_and_cleaned_up(db, target
     from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
     from sqlalchemy.orm import sessionmaker
     from sqlalchemy.pool import NullPool
+
+    from app.composition import build_account_use_cases
 
     engine = create_async_engine(target.async_url, poolclass=NullPool, connect_args={"server_settings": {"search_path": "pg_catalog"}})
     sessions: list[AsyncSession] = []

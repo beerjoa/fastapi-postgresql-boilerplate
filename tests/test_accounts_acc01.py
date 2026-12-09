@@ -101,7 +101,7 @@ def _use_cases(rows: list[Account], error: Exception | None = None) -> tuple[Acc
         made.append(FakeUnitOfWork(FakeRepository(rows, error)))
         return made[-1]
 
-    return AccountUseCases(factory, SimpleNamespace()), made  # listing never reads tokens
+    return AccountUseCases(factory, SimpleNamespace(), SimpleNamespace()), made  # listing never uses credentials
 
 
 @pytest.mark.asyncio

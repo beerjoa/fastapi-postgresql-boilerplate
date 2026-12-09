@@ -2,7 +2,7 @@ from types import TracebackType
 from typing import Protocol, Self
 
 from app.modules.accounts.application.dto import TokenClaims
-from app.modules.accounts.domain.model import Account
+from app.modules.accounts.domain.model import Account, Credential
 
 
 class AccountReadError(Exception):
@@ -33,7 +33,17 @@ class ActiveAccountNotFound(Exception):
         super().__init__(self.reason)
 
 
+class InvalidPassword(Exception):
+    pass
+
+
+class PasswordHasher(Protocol):
+    def verify(self, plain: str, credential: Credential) -> bool: ...
+
+
 class TokenService(Protocol):
+    def issue(self, *, account_id: int, username: str, email: str) -> str: ...
+
     def decode_legacy(self, token: str) -> TokenClaims:
         """The legacy reader's rules (optional ``exp``, ``sub`` ignored, lenient coercion). Raises ``InvalidCredentials``."""
         ...
@@ -47,6 +57,8 @@ class AccountRepository(Protocol):
     async def list_page(self, skip: int, limit: int) -> list[Account]:
         """OFFSET/LIMIT page with no filter and no ordering. Raises ``AccountReadError`` on a SQLAlchemy ``DatabaseError``."""
         ...
+
+    async def find_sign_in_account(self, email: str) -> tuple[Account, Credential] | None: ...
 
     async def find_active_by_email(self, email: str) -> Account | None:
         """First active row with this exact e-mail (no ordering, as legacy). Raises ``AccountReadError`` on a ``DatabaseError``."""

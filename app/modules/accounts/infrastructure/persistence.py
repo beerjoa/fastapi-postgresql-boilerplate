@@ -7,12 +7,9 @@ from sqlalchemy.exc import DatabaseError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.accounts.application.ports import AccountReadError
-from app.modules.accounts.domain.model import Account, AccountId
+from app.modules.accounts.domain.model import Account, AccountId, Credential
 
-# Lightweight Core projection of the public ``users`` columns. Credential columns are not
-# declared, so they cannot be selected; untyped columns keep the driver values the legacy ORM returns.
-_users = table(
-    "users",
+_public_columns = (
     column("id"),
     column("username"),
     column("email"),
@@ -20,6 +17,7 @@ _users = table(
     column("updated_at"),
     column("deleted_at"),
 )
+_users = table("users", *_public_columns, column("salt"), column("hashed_password"))
 
 
 def _account(r) -> Account:
@@ -38,20 +36,28 @@ class SqlAlchemyAccountRepository:
         self._session = session
 
     async def list_page(self, skip: int, limit: int) -> list[Account]:
-        query = select(*_users.c).offset(skip).limit(limit)  # same shape as legacy: no ORDER BY, no filter
+        query = select(*_public_columns).offset(skip).limit(limit)  # same shape as legacy: no ORDER BY, no filter
         return [_account(r) for r in await self._all(query)]
+
+    async def find_sign_in_account(self, email: str) -> tuple[Account, Credential] | None:
+        query = select(*_public_columns, _users.c.salt, _users.c.hashed_password).where(_users.c.email == email, _users.c.deleted_at.is_(None))
+        rows = await self._all(query)
+        if not rows:
+            return None
+        row = rows[0]
+        return _account(row), Credential(salt=row.salt, digest=row.hashed_password)
 
     async def find_active_by_email(self, email: str) -> Account | None:
         # Legacy shape: first matching row, no ORDER BY and no LIMIT.
-        rows = await self._all(select(*_users.c).where(_users.c.email == email, _users.c.deleted_at.is_(None)))
+        rows = await self._all(select(*_public_columns).where(_users.c.email == email, _users.c.deleted_at.is_(None)))
         return _account(rows[0]) if rows else None
 
     async def get_by_id(self, account_id: int) -> Account | None:
-        rows = await self._all(select(*_users.c).where(_users.c.id == account_id).limit(1))
+        rows = await self._all(select(*_public_columns).where(_users.c.id == account_id).limit(1))
         return _account(rows[0]) if rows else None
 
     async def find_active_by_id(self, account_id: int) -> Account | None:
-        rows = await self._all(select(*_users.c).where(_users.c.id == account_id, _users.c.deleted_at.is_(None)))
+        rows = await self._all(select(*_public_columns).where(_users.c.id == account_id, _users.c.deleted_at.is_(None)))
         return _account(rows[0]) if rows else None
 
     async def _all(self, query):

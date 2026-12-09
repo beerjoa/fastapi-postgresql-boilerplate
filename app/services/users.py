@@ -15,7 +15,6 @@ from app.models.user import User
 from app.schemas.user import (
     UserAuthOutData,
     UserInCreate,
-    UserInSignIn,
     UserInUpdate,
     UserOutData,
     UserResponse,
@@ -53,47 +52,6 @@ class UsersService(BaseService):
             status_code=HTTP_201_CREATED,
             content={
                 "message": constant.SUCCESS_SIGN_UP,
-                "data": jsonable_encoder(user_data_with_auth),
-            },
-        )
-
-    @return_service
-    async def signin_user(
-        self,
-        user_in: UserInSignIn,
-        users_repo: UsersRepository = Depends(get_repository(UsersRepository)),
-        secret_key: str = "",
-    ) -> UserResponse:
-        searched_user = await users_repo.get_user_by_email(email=user_in.email)
-
-        if not searched_user:
-            return response_4xx(
-                status_code=HTTP_400_BAD_REQUEST,
-                context={"reason": constant.FAIL_VALIDATION_MATCHED_USER_EMAIL},
-            )
-
-        validation_password = await users_repo.get_user_password_validation(user=searched_user, password=user_in.password)
-        if not validation_password:
-            return response_4xx(
-                status_code=HTTP_400_BAD_REQUEST,
-                context={"reason": constant.FAIL_VALIDATION_USER_WRONG_PASSWORD},
-            )
-
-        if searched_user.deleted_at:
-            return response_4xx(
-                status_code=HTTP_400_BAD_REQUEST,
-                context={"reason": constant.FAIL_VALIDATION_USER_DELETED},
-            )
-
-        created_token = token.create_token_for_user(user=searched_user, secret_key=secret_key)
-        user_data_with_auth = UserAuthOutData.model_validate(searched_user)
-
-        user_data_with_auth.token = created_token
-
-        return dict(
-            status_code=HTTP_200_OK,
-            content={
-                "message": constant.SUCCESS_SIGN_IN,
                 "data": jsonable_encoder(user_data_with_auth),
             },
         )
