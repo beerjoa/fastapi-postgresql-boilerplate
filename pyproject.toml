@@ -42,6 +42,7 @@ pytest-cov = "^4.1.0"
 asgi-lifespan = "^2.1.0"
 pytest-asyncio = "^0.23.5.post1"
 ruff = "^0.3.2"
+import-linter = "~2.5"
 
 [tool.ruff]
 exclude = []
@@ -64,6 +65,77 @@ skip-magic-trailing-comma = false
 line-ending = "auto"
 docstring-code-format = false
 docstring-code-line-length = "dynamic"
+
+[tool.importlinter]
+root_package = "app"
+include_external_packages = true
+
+# ARCHITECTURE_RULES R2/R7. Only the accounts layers that exist are covered; the presentation
+# contract arrives with ACC-02 and the todos independence contract with TODO-01.
+[[tool.importlinter.contracts]]
+name = "accounts domain is pure and inward-only"
+type = "forbidden"
+source_modules = ["app.modules.accounts.domain"]
+forbidden_modules = [
+    "app.modules.accounts.application",
+    "app.modules.accounts.infrastructure",
+    "app.composition",
+    "app.main",
+    "app.api",
+    "app.services",
+    "app.models",
+    "app.schemas",
+    "app.database",
+    "app.core",
+    "app.utils",
+    "fastapi",
+    "starlette",
+    "pydantic",
+    "pydantic_settings",
+    "sqlalchemy",
+]
+
+[[tool.importlinter.contracts]]
+name = "accounts application is framework-free and inward-only"
+type = "forbidden"
+source_modules = ["app.modules.accounts.application"]
+forbidden_modules = [
+    "app.modules.accounts.infrastructure",
+    "app.composition",
+    "app.main",
+    "app.api",
+    "app.services",
+    "app.models",
+    "app.schemas",
+    "app.database",
+    "app.core",
+    "app.utils",
+    "fastapi",
+    "starlette",
+    "pydantic",
+    "pydantic_settings",
+    "sqlalchemy",
+]
+
+[[tool.importlinter.contracts]]
+name = "accounts infrastructure has no HTTP or legacy business imports"
+type = "forbidden"
+source_modules = ["app.modules.accounts.infrastructure"]
+forbidden_modules = [
+    "app.api",
+    "app.services",
+    "app.models",
+    "app.schemas",
+    "app.database",
+    "fastapi",
+    "starlette",
+]
+
+[[tool.importlinter.contracts]]
+name = "modules never import the composition root or the app entry point"
+type = "forbidden"
+source_modules = ["app.modules"]
+forbidden_modules = ["app.composition", "app.main"]
 
 [build-system]
 requires = ["poetry-core>=1.8.0"]

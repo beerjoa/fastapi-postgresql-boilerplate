@@ -9,6 +9,18 @@ permissions:
   contents: read
 
 jobs:
+  import-contracts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pipx install poetry==2.4.1
+      - run: poetry install --no-root --only dev
+      - run: poetry run lint-imports --no-cache
+
   postgres:
     runs-on: ubuntu-latest
     timeout-minutes: 15
