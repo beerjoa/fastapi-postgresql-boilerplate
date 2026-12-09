@@ -111,4 +111,29 @@ def create_router(
             content={"message": constant.SUCCESS_UPDATE_USER, "data": jsonable_encoder(UserOutData.model_validate(updated))},
         )
 
+    @router.delete(
+        "",
+        status_code=HTTP_200_OK,
+        response_model=UserResponse,
+        responses=ERROR_RESPONSES,
+        name="user:delete-by-id",
+    )
+    async def delete_user(
+        account: AccountView = Depends(current_account),
+        accounts: AccountUseCases = Depends(get_accounts),
+    ) -> JSONResponse:
+        assert account.id is not None
+        try:
+            deleted = await accounts.delete_me(account.id)
+        except ActiveAccountNotFound:
+            raise HTTPException(status_code=HTTP_400_BAD_REQUEST, detail=constant.FAIL_VALIDATION_MATCHED_USER_EMAIL) from None
+        except (AccountReadError, AccountWriteError) as error:
+            raise AppExceptionCase(
+                status_code=HTTP_500_INTERNAL_SERVER_ERROR,
+                context={"reason": error.reason, "code": error.code},
+            ) from None
+        return JSONResponse(
+            content={"message": constant.SUCCESS_DELETE_USER, "data": jsonable_encoder(UserOutData.model_validate(deleted).model_dump())},
+        )
+
     return router

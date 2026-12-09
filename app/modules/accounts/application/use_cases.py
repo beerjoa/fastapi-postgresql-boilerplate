@@ -78,6 +78,14 @@ class AccountUseCases:
             await uow.commit()
         return result
 
+    async def delete_me(self, actor_id: int) -> AccountView:
+        async with self._unit_of_work() as uow:
+            if await uow.accounts.lock_active_by_id(actor_id) is None:
+                raise ActiveAccountNotFound()
+            result = _view(await uow.accounts.deactivate(actor_id))
+            await uow.commit()
+        return result
+
     async def list_accounts(self, query: ListAccounts) -> list[AccountView]:
         async with self._unit_of_work() as uow:  # a read: never committed
             accounts = await uow.accounts.list_page(query.skip, query.limit)

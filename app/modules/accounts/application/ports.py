@@ -106,6 +106,8 @@ class AccountRepository(Protocol):
         """Insert an active row inside the open unit of work and return its public values. Never commits. Raises ``AccountWriteError`` on a ``DatabaseError``."""
         ...
 
+    async def deactivate(self, account_id: int) -> Account: ...
+
 
 class AccountUnitOfWork(Protocol):
     """One short-lived session per use case call; ``__aexit__`` always releases it."""

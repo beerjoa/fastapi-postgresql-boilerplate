@@ -138,6 +138,14 @@ ID 전용 레거시 라우트, 서비스 메서드, 저장소 메서드만 제�
 
 HTTP 경계에서 누락, `null`, 값을 구분한다. 누락과 동일한 이름·이메일은 UPDATE 대상에서 제외해 `updated_at`을 바꾸지 않는다. 변경할 값이 없어도 기존 PATCH처럼 커밋은 한 번 수행한다. `null` 이름·이메일은 기존처럼 DB에서 거부되고, 같은 요청의 다른 필드도 반영되지 않는다. 빈 문자열이나 `null` 비밀번호는 무시하고, 새 비밀번호는 기존 형식으로 저장한다. 실제 변경의 시각은 DB 트리거가 만들며, 공개 DTO만 반환한다. 스키마별 중복 처리와 이메일 변경 뒤 기존 토큰이 더는 인증되지 않는 동작은 유지한다.
 
+### ACC-08. 탈퇴도 같은 행 잠금과 DB 시각을 사용한다
+
+PATCH와 DELETE가 동일한 활성 행 잠금을 사용한다. PATCH가 먼저 커밋되면 DELETE는 수정된 행을 읽고 탈퇴를 기록한다. DELETE가 먼저 커밋되면 대기하던 PATCH나 DELETE가 활성 행을 찾지 못해 400을 반환한다. 동시 실행에서의 이 보장은 전환된 경로에만 해당한다. 구버전과 같은 스키마를 쓸 수 있다는 사실이 구버전의 동시성 규칙을 바꾸지는 않는다.
+
+탈퇴는 DB의 `now()`로 `deleted_at`만 설정하고, 트리거가 정한 `updated_at`을 함께 읽어 커밋 전에 공개 DTO를 만든다. 행은 남지만, 해당 이메일로 활성 행이 없는 동안 기존 토큰의 v1 인증은 거부된다. v1의 이메일 기반 해석과 재사용 정책 자체는 바꾸지 않는다. 응답은 `SAFE-01`의 여섯 필드와 `+00:00` 시간 표현을 유지한다. 해당 DELETE 라우트와 서비스·저장소 구현을 제거했고, 공존용 기반 코드의 정리는 `ACC-09`로 남긴다.
+
+세 전환 모두 `users` DDL과 발급 토큰·해시의 저장 형식을 유지한다. 롤백은 `SAFE-01` 이후 빌드로 제한하며 이미 커밋된 수정이나 탈퇴는 되돌리지 않는다.
+
 [이슈 #3]: https://github.com/beerjoa/fastapi-postgresql-boilerplate/issues/3
 [이슈 #4]: https://github.com/beerjoa/fastapi-postgresql-boilerplate/issues/4
 [이슈 #10]: https://github.com/beerjoa/fastapi-postgresql-boilerplate/issues/10

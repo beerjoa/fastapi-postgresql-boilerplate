@@ -2,7 +2,7 @@ from collections.abc import Callable
 from types import TracebackType
 from typing import Self
 
-from sqlalchemy import column, insert, or_, select, table, update
+from sqlalchemy import column, func, insert, or_, select, table, update
 from sqlalchemy.exc import DatabaseError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -113,6 +113,16 @@ class SqlAlchemyAccountRepository:
         else:
             return _account(row)
         raise AccountWriteError()  # outside ``except`` so the driver error (SQL, parameters) is not chained
+
+    async def deactivate(self, account_id: int) -> Account:
+        statement = update(_users).where(_users.c.id == account_id, _users.c.deleted_at.is_(None)).values({_users.c.deleted_at: func.now()}).returning(*_public_columns)
+        try:
+            row = (await self._session.execute(statement)).one()
+        except DatabaseError:
+            pass
+        else:
+            return _account(row)
+        raise AccountWriteError()
 
     async def _all(self, query):
         try:

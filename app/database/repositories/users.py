@@ -1,4 +1,4 @@
-from sqlalchemy import and_, func, select
+from sqlalchemy import and_, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from app.database.repositories.base import BaseRepository, db_error_handler
@@ -17,12 +17,3 @@ class UsersRepository(BaseRepository):
         result = raw_result.fetchone()
 
         return result.User if result is not None else result
-
-    @db_error_handler
-    async def delete_user(self, *, user: User) -> User:
-        user.deleted_at = func.now()
-
-        self.connection.add(user)
-        await self.connection.commit()
-        await self.connection.refresh(user)
-        return user
