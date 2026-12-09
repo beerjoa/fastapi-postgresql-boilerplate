@@ -6,7 +6,6 @@ from starlette.status import (
     HTTP_200_OK,
     HTTP_201_CREATED,
     HTTP_400_BAD_REQUEST,
-    HTTP_404_NOT_FOUND,
 )
 
 from app.api.dependencies.database import get_repository
@@ -28,27 +27,6 @@ logger = logging.getLogger(__name__)
 
 
 class UsersService(BaseService):
-    @return_service
-    async def get_user_by_id(
-        self,
-        user_id: int,
-        users_repo: UsersRepository = Depends(get_repository(UsersRepository)),
-    ) -> ServiceResult:
-        user = await users_repo.get_user_by_id(user_id=user_id)
-        if not user:
-            return response_4xx(
-                status_code=HTTP_404_NOT_FOUND,
-                context={"reason": constant.FAIL_VALIDATION_MATCHED_USER_ID},
-            )
-
-        return dict(
-            status_code=HTTP_200_OK,
-            content={
-                "message": constant.SUCCESS_MATCHED_USER_ID,
-                "data": jsonable_encoder(UserOutData.model_validate(user)),
-            },
-        )
-
     @return_service
     async def signup_user(
         self,

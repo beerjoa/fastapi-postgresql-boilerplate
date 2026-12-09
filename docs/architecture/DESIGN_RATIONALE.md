@@ -108,6 +108,12 @@ PR #6·#8·#9·#11·#12·#14·#16·#18·#20·#21·#23에서 공개 댓글·리�
 
 롤백은 `ACC-03` 커밋 단위다. 후속 경로가 이미 전환됐다면 그 커밋부터 역순으로 되돌린다. 스키마와 저장 데이터는 바뀌지 않는다. 배포 대상에 활성 이메일 중복이 없는지 확인하기 전에는 해당 환경의 전환을 보류한다.
 
+### ACC-04. 요청자 인증과 대상 계정 조회를 구분한다
+
+`GET /api/v1/users/{user_id}`는 `/auth/info`와 같은 호환 의존성으로 요청자의 활성 상태를 확인한다. 대상 조회는 별도의 읽기 작업 단위에서 ID로 수행한다. v1의 타인 조회와 삭제된 대상 조회를 바꾸지 않으려고 이 조회에는 활성 상태 필터를 적용하지 않는다. 유효한 요청자에게 대상이 없으면 기존 404를 반환한다. 엄격한 신규 주체 계약과 세 쓰기 경로는 변경하지 않는다.
+
+ID 전용 레거시 라우트, 서비스 메서드, 저장소 메서드만 제거했다. `ACC-04`를 되돌리면 해당 ID 경로의 기존 구현도 복구된다. 공개 목록과 내 정보는 그대로 두고 스키마·저장 데이터는 변경하지 않는다.
+
 [이슈 #3]: https://github.com/beerjoa/fastapi-postgresql-boilerplate/issues/3
 [이슈 #4]: https://github.com/beerjoa/fastapi-postgresql-boilerplate/issues/4
 [이슈 #10]: https://github.com/beerjoa/fastapi-postgresql-boilerplate/issues/10

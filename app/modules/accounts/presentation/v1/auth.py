@@ -1,4 +1,4 @@
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.encoders import jsonable_encoder
@@ -17,7 +17,7 @@ from app.utils.app_exceptions import ERROR_RESPONSES, AppExceptionCase
 def create_legacy_account_dependency(
     get_accounts: Callable[[Request], AccountUseCases],
     get_token: Callable[..., str],
-) -> Callable[..., object]:
+) -> Callable[..., Awaitable[AccountView]]:
     """Dependency for routes that authenticate like legacy ``GET /auth/info``; the one place that maps auth errors to HTTP."""
 
     async def current_account(
@@ -39,9 +39,8 @@ def create_legacy_account_dependency(
     return current_account
 
 
-def create_router(get_accounts: Callable[[Request], AccountUseCases], get_token: Callable[..., str]) -> APIRouter:
+def create_router(current_account: Callable[..., Awaitable[AccountView]]) -> APIRouter:
     router = APIRouter()
-    current_account = create_legacy_account_dependency(get_accounts, get_token)
 
     @router.get(
         path="/info",

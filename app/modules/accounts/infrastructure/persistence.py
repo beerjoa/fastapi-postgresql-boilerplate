@@ -46,6 +46,10 @@ class SqlAlchemyAccountRepository:
         rows = await self._all(select(*_users.c).where(_users.c.email == email, _users.c.deleted_at.is_(None)))
         return _account(rows[0]) if rows else None
 
+    async def get_by_id(self, account_id: int) -> Account | None:
+        rows = await self._all(select(*_users.c).where(_users.c.id == account_id).limit(1))
+        return _account(rows[0]) if rows else None
+
     async def find_active_by_id(self, account_id: int) -> Account | None:
         rows = await self._all(select(*_users.c).where(_users.c.id == account_id, _users.c.deleted_at.is_(None)))
         return _account(rows[0]) if rows else None

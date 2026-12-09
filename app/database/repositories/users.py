@@ -15,15 +15,6 @@ class UsersRepository(BaseRepository):
         return user_password_checked
 
     @db_error_handler
-    async def get_user_by_id(self, *, user_id: int) -> User:
-        query = select(User).where(User.id == user_id).limit(1)
-
-        raw_result = await self.connection.execute(query)
-        result = raw_result.fetchone()
-
-        return result.User if result is not None else result
-
-    @db_error_handler
     async def get_user_by_email(self, *, email: str) -> User:
         query = select(User).where(and_(User.email == email, User.deleted_at.is_(None)))
 

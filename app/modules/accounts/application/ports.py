@@ -52,6 +52,10 @@ class AccountRepository(Protocol):
         """First active row with this exact e-mail (no ordering, as legacy). Raises ``AccountReadError`` on a ``DatabaseError``."""
         ...
 
+    async def get_by_id(self, account_id: int) -> Account | None:
+        """v1 target lookup, including deleted rows."""
+        ...
+
     async def find_active_by_id(self, account_id: int) -> Account | None:
         """The active row with this id, or ``None``. Raises ``AccountReadError`` on a ``DatabaseError``."""
         ...

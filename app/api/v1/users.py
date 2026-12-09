@@ -12,24 +12,6 @@ from app.utils import ERROR_RESPONSES, handle_result
 
 router = APIRouter()
 
-@router.get(
-    "/{user_id}",
-    status_code=HTTP_200_OK,
-    response_model=UserResponse,
-    responses=ERROR_RESPONSES,
-    name="user:info-by-id",
-)
-async def read_user_by_id(
-    *,
-    user: User = Depends(get_current_user_auth()),
-    users_service: UsersService = Depends(get_service(UsersService)),
-    users_repo: UsersRepository = Depends(get_repository(UsersRepository)),
-    user_id: int,
-) -> UserResponse:
-    result = await users_service.get_user_by_id(users_repo=users_repo, user_id=user_id)
-
-    return await handle_result(result)
-
 
 @router.patch(
     "",

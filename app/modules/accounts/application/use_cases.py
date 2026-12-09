@@ -31,6 +31,11 @@ class AccountUseCases:
             accounts = await uow.accounts.list_page(query.skip, query.limit)
         return [_view(a) for a in accounts]
 
+    async def get_account_by_id(self, account_id: int) -> AccountView | None:
+        async with self._unit_of_work() as uow:
+            account = await uow.accounts.get_by_id(account_id)
+        return _view(account) if account is not None else None
+
     async def resolve_legacy_account(self, token: str) -> AccountView:
         """Legacy ``/auth/info`` rules: the account is found by the e-mail claim alone; the id claim is not consulted."""
         claims = self._tokens.decode_legacy(token)  # a bad credential never opens storage
