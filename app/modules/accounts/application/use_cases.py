@@ -1,6 +1,6 @@
 from collections.abc import Callable
 
-from app.modules.accounts.application.dto import AccountView, AuthResult, ListAccounts, SignIn, SignUp
+from app.modules.accounts.application.dto import UNSET, AccountView, AuthResult, ListAccounts, SignIn, SignUp, Unset, UpdateAccount
 from app.modules.accounts.application.ports import (
     AccountUnitOfWork,
     ActiveAccountNotFound,
@@ -22,6 +22,11 @@ def _view(a: Account) -> AccountView:
         updated_at=a.updated_at,
         deleted_at=a.deleted_at,
     )
+
+
+def _changed(requested: str | None | Unset, stored: str) -> str | None | Unset:
+    """``UNSET`` when nothing needs writing. An explicit ``None`` never equals a stored value, so it still reaches the database."""
+    return UNSET if requested is UNSET or requested == stored else requested
 
 
 class AccountUseCases:
@@ -53,6 +58,23 @@ class AccountUseCases:
             assert account.id is not None
             token = self._tokens.issue(account_id=account.id, username=account.username, email=account.email)
             result = AuthResult(account=_view(account), access_token=token)  # fully built before the commit
+            await uow.commit()
+        return result
+
+    async def update_me(self, actor_id: int, command: UpdateAccount) -> AccountView:
+        """One unit of work and one commit on the actor's own active row, locked first. Like legacy, a request that changes nothing still commits but issues no UPDATE, so the DB trigger leaves ``updated_at`` alone."""
+        password = command.password
+        credential = self._passwords.hash(password) if isinstance(password, str) and password else None  # before the session opens
+        async with self._unit_of_work() as uow:
+            current = await uow.accounts.lock_active_by_id(actor_id)
+            if current is None:
+                raise ActiveAccountNotFound()
+            username = _changed(command.username, current.username)
+            email = _changed(command.email, current.email)
+            if username is UNSET and email is UNSET and credential is None:
+                result = _view(current)
+            else:
+                result = _view(await uow.accounts.update(actor_id, username=username, email=email, credential=credential))
             await uow.commit()
         return result
 

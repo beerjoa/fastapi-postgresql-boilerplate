@@ -6,29 +6,11 @@ from app.api.dependencies.database import get_repository
 from app.api.dependencies.service import get_service
 from app.database.repositories.users import UsersRepository
 from app.models.user import User
-from app.schemas.user import UserInUpdate, UserResponse
+from app.schemas.user import UserResponse
 from app.services.users import UsersService
 from app.utils import ERROR_RESPONSES, handle_result
 
 router = APIRouter()
-
-
-@router.patch(
-    "",
-    status_code=HTTP_200_OK,
-    response_model=UserResponse,
-    responses=ERROR_RESPONSES,
-    name="user:patch-by-id",
-)
-async def update_user(
-    *,
-    users_service: UsersService = Depends(get_service(UsersService)),
-    users_repo: UsersRepository = Depends(get_repository(UsersRepository)),
-    user_in: UserInUpdate,
-    token_user: User = Depends(get_current_user_auth()),
-) -> UserResponse:
-    result = await users_service.update_user(users_repo=users_repo, token_user=token_user, user_in=user_in)
-    return await handle_result(result)
 
 
 @router.delete(

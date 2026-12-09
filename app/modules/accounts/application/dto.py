@@ -1,5 +1,6 @@
 from dataclasses import dataclass, field
 from datetime import datetime
+from enum import Enum
 
 
 @dataclass(frozen=True, slots=True)
@@ -41,6 +42,27 @@ class SignUp:
     username: str
     email: str
     password: str = field(repr=False)
+
+
+class Unset(Enum):
+    """Marks a PATCH field the client did not send. An explicit ``None`` is a different request."""
+
+    UNSET = "UNSET"
+
+
+UNSET = Unset.UNSET
+
+
+@dataclass(frozen=True, slots=True)
+class UpdateAccount:
+    """Legacy ``PATCH /users`` input. ``username``/``email``: ``UNSET`` leaves the column alone, ``None`` is written as NULL.
+
+    ``password``: ``UNSET``, ``None`` and empty all mean no change, as in legacy; only the use case collapses them.
+    """
+
+    username: str | None | Unset = UNSET
+    email: str | None | Unset = UNSET
+    password: str | None | Unset = field(default=UNSET, repr=False)
 
 
 @dataclass(frozen=True, slots=True)

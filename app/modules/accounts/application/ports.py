@@ -1,7 +1,7 @@
 from types import TracebackType
 from typing import Protocol, Self
 
-from app.modules.accounts.application.dto import TokenClaims
+from app.modules.accounts.application.dto import TokenClaims, Unset
 from app.modules.accounts.domain.model import Account, Credential
 
 
@@ -92,6 +92,14 @@ class AccountRepository(Protocol):
 
     async def has_active_duplicate(self, username: str, email: str) -> bool:
         """Whether an active row has this exact username or this exact e-mail. Raises ``AccountReadError`` on a ``DatabaseError``."""
+        ...
+
+    async def lock_active_by_id(self, account_id: int) -> Account | None:
+        """The active row with this id, locked until the unit of work ends (waits for a concurrent writer, then rechecks). Raises ``AccountReadError`` on a ``DatabaseError``."""
+        ...
+
+    async def update(self, account_id: int, *, username: str | None | Unset, email: str | None | Unset, credential: Credential | None) -> Account:
+        """Write only the given columns (``UNSET``/``None`` credential are skipped; a ``None`` name or e-mail is written as NULL) to the locked active row and return its public values. Never commits. Raises ``AccountWriteError`` on a ``DatabaseError``."""
         ...
 
     async def add(self, username: str, email: str, credential: Credential) -> Account:

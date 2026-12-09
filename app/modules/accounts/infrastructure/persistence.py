@@ -2,10 +2,11 @@ from collections.abc import Callable
 from types import TracebackType
 from typing import Self
 
-from sqlalchemy import column, insert, or_, select, table
+from sqlalchemy import column, insert, or_, select, table, update
 from sqlalchemy.exc import DatabaseError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.modules.accounts.application.dto import UNSET, Unset
 from app.modules.accounts.application.ports import AccountReadError, AccountWriteError
 from app.modules.accounts.domain.model import Account, AccountId, Credential
 
@@ -64,6 +65,30 @@ class SqlAlchemyAccountRepository:
         # Legacy shape: either value matches an active row. No normalization and no uniqueness policy of its own.
         query = select(_users.c.id).where(or_(_users.c.username == username, _users.c.email == email), _users.c.deleted_at.is_(None)).limit(1)
         return bool(await self._all(query))
+
+    async def lock_active_by_id(self, account_id: int) -> Account | None:
+        # Under READ COMMITTED a waiting FOR UPDATE rechecks ``deleted_at`` against the row the other transaction committed.
+        rows = await self._all(select(*_public_columns).where(_users.c.id == account_id, _users.c.deleted_at.is_(None)).with_for_update())
+        return _account(rows[0]) if rows else None
+
+    async def update(self, account_id: int, *, username: str | None | Unset, email: str | None | Unset, credential: Credential | None) -> Account:
+        # Only the given columns are written; updated_at is left to the DB trigger.
+        values: dict = {}
+        if username is not UNSET:
+            values[_users.c.username] = username
+        if email is not UNSET:
+            values[_users.c.email] = email
+        if credential is not None:
+            values[_users.c.salt] = credential.salt
+            values[_users.c.hashed_password] = credential.digest
+        statement = update(_users).where(_users.c.id == account_id, _users.c.deleted_at.is_(None)).values(values).returning(*_public_columns)
+        try:
+            row = (await self._session.execute(statement)).one()
+        except DatabaseError:  # narrow like the reads: other driver errors propagate unchanged
+            pass
+        else:
+            return _account(row)
+        raise AccountWriteError()  # outside ``except`` so the driver error (SQL, parameters) is not chained
 
     async def add(self, username: str, email: str, credential: Credential) -> Account:
         # updated_at and deleted_at are sent as explicit NULLs like the legacy INSERT, so the column default does not fill updated_at.
