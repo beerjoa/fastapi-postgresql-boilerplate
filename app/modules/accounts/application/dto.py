@@ -37,6 +37,13 @@ class SignIn:
 
 
 @dataclass(frozen=True, slots=True)
+class SignUp:
+    username: str
+    email: str
+    password: str = field(repr=False)
+
+
+@dataclass(frozen=True, slots=True)
 class AuthResult:
     account: AccountView
     access_token: str = field(repr=False)

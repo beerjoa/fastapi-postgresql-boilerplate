@@ -1,9 +1,9 @@
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from app.database.repositories.base import BaseRepository, db_error_handler
 from app.models.user import User
-from app.schemas.user import UserInCreate, UserInDB, UserInUpdate
+from app.schemas.user import UserInUpdate
 
 
 class UsersRepository(BaseRepository):
@@ -18,32 +18,6 @@ class UsersRepository(BaseRepository):
         result = raw_result.fetchone()
 
         return result.User if result is not None else result
-
-    @db_error_handler
-    async def get_duplicated_user(self, *, user_in: UserInCreate) -> User:
-        query = select(User).where(
-            and_(
-                or_(User.username == user_in.username, User.email == user_in.email),
-                User.deleted_at.is_(None),
-            )
-        )
-        raw_result = await self.connection.execute(query)
-        result = raw_result.fetchone()
-        return result.User if result is not None else result
-
-    @db_error_handler
-    async def signup_user(self, *, user_in: UserInCreate) -> User:
-        user_in_db_obj = UserInDB(
-            username=user_in.username,
-            email=user_in.email,
-        )
-        user_in_db_obj.change_password(user_in.password)
-
-        created_user = User(**user_in_db_obj.model_dump(exclude_none=True))
-        self.connection.add(created_user)
-        await self.connection.commit()
-        await self.connection.refresh(created_user)
-        return created_user
 
     @db_error_handler
     async def update_user(self, *, user: User, user_in: UserInUpdate) -> User:

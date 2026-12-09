@@ -2,11 +2,11 @@ from collections.abc import Callable
 from types import TracebackType
 from typing import Self
 
-from sqlalchemy import column, select, table
+from sqlalchemy import column, insert, or_, select, table
 from sqlalchemy.exc import DatabaseError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.accounts.application.ports import AccountReadError
+from app.modules.accounts.application.ports import AccountReadError, AccountWriteError
 from app.modules.accounts.domain.model import Account, AccountId, Credential
 
 _public_columns = (
@@ -60,6 +60,35 @@ class SqlAlchemyAccountRepository:
         rows = await self._all(select(*_public_columns).where(_users.c.id == account_id, _users.c.deleted_at.is_(None)))
         return _account(rows[0]) if rows else None
 
+    async def has_active_duplicate(self, username: str, email: str) -> bool:
+        # Legacy shape: either value matches an active row. No normalization and no uniqueness policy of its own.
+        query = select(_users.c.id).where(or_(_users.c.username == username, _users.c.email == email), _users.c.deleted_at.is_(None)).limit(1)
+        return bool(await self._all(query))
+
+    async def add(self, username: str, email: str, credential: Credential) -> Account:
+        # updated_at and deleted_at are sent as explicit NULLs like the legacy INSERT, so the column default does not fill updated_at.
+        statement = (
+            insert(_users)
+            .values(
+                {
+                    _users.c.username: username,
+                    _users.c.email: email,
+                    _users.c.salt: credential.salt,
+                    _users.c.hashed_password: credential.digest,
+                    _users.c.updated_at: None,
+                    _users.c.deleted_at: None,
+                }
+            )
+            .returning(*_public_columns)
+        )
+        try:
+            row = (await self._session.execute(statement)).one()
+        except DatabaseError:  # narrow like the reads: other driver errors propagate unchanged
+            pass
+        else:
+            return _account(row)
+        raise AccountWriteError()  # outside ``except`` so the driver error (SQL, parameters) is not chained
+
     async def _all(self, query):
         try:
             rows = (await self._session.execute(query)).all()
@@ -91,4 +120,10 @@ class SqlAlchemyAccountUnitOfWork:
 
     async def commit(self) -> None:
         assert self._session is not None
-        await self._session.commit()
+        try:
+            await self._session.commit()
+        except DatabaseError:
+            pass
+        else:
+            return
+        raise AccountWriteError()  # outside ``except`` so no driver text is chained; the session is closed (rolled back) on exit

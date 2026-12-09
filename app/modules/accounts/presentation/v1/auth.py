@@ -4,13 +4,20 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import HTTPException
 from fastapi.responses import JSONResponse
-from starlette.status import HTTP_200_OK, HTTP_400_BAD_REQUEST, HTTP_403_FORBIDDEN, HTTP_500_INTERNAL_SERVER_ERROR
+from starlette.status import HTTP_200_OK, HTTP_201_CREATED, HTTP_400_BAD_REQUEST, HTTP_403_FORBIDDEN, HTTP_500_INTERNAL_SERVER_ERROR
 
 from app.core import constant
-from app.modules.accounts.application.dto import AccountView, SignIn
-from app.modules.accounts.application.ports import AccountReadError, ActiveAccountNotFound, InvalidCredentials, InvalidPassword
+from app.modules.accounts.application.dto import AccountView, SignIn, SignUp
+from app.modules.accounts.application.ports import (
+    AccountReadError,
+    AccountWriteError,
+    ActiveAccountNotFound,
+    DuplicateAccount,
+    InvalidCredentials,
+    InvalidPassword,
+)
 from app.modules.accounts.application.use_cases import AccountUseCases
-from app.schemas.user import UserAuthOutData, UserInSignIn, UserOutData, UserResponse, UserTokenData
+from app.schemas.user import UserAuthOutData, UserInCreate, UserInSignIn, UserOutData, UserResponse, UserTokenData
 from app.utils.app_exceptions import ERROR_RESPONSES, AppExceptionCase, response_4xx
 
 
@@ -89,5 +96,33 @@ def create_router(
         data = UserAuthOutData.model_validate(result.account)
         data.token = UserTokenData(access_token=result.access_token, token_type="bearer")
         return JSONResponse(content={"message": constant.SUCCESS_SIGN_IN, "data": jsonable_encoder(data)})
+
+    @router.post(
+        path="/signup",
+        status_code=HTTP_201_CREATED,
+        response_model=UserResponse,
+        responses=ERROR_RESPONSES,
+        name="auth:signup",
+    )
+    async def signup_user(user_in: UserInCreate, accounts: AccountUseCases = Depends(get_accounts)) -> JSONResponse:
+        """
+        Signup new users.
+        """
+        try:
+            result = await accounts.sign_up(SignUp(username=user_in.username, email=user_in.email, password=user_in.password))
+        except DuplicateAccount:
+            raise response_4xx(status_code=HTTP_400_BAD_REQUEST, context={"reason": constant.FAIL_VALIDATION_USER_DUPLICATED}) from None
+        except (AccountReadError, AccountWriteError) as error:
+            raise AppExceptionCase(
+                status_code=HTTP_500_INTERNAL_SERVER_ERROR,
+                context={"reason": error.reason, "code": error.code},
+            ) from None
+
+        data = UserAuthOutData.model_validate(result.account)
+        data.token = UserTokenData(access_token=result.access_token, token_type="bearer")
+        return JSONResponse(
+            status_code=HTTP_201_CREATED,
+            content={"message": constant.SUCCESS_SIGN_UP, "data": jsonable_encoder(data)},
+        )
 
     return router

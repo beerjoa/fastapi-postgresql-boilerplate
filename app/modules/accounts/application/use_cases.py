@@ -1,9 +1,10 @@
 from collections.abc import Callable
 
-from app.modules.accounts.application.dto import AccountView, AuthResult, ListAccounts, SignIn
+from app.modules.accounts.application.dto import AccountView, AuthResult, ListAccounts, SignIn, SignUp
 from app.modules.accounts.application.ports import (
     AccountUnitOfWork,
     ActiveAccountNotFound,
+    DuplicateAccount,
     InvalidPassword,
     PasswordHasher,
     TokenService,
@@ -41,6 +42,19 @@ class AccountUseCases:
         assert account.id is not None
         token = self._tokens.issue(account_id=account.id, username=account.username, email=account.email)
         return AuthResult(account=_view(account), access_token=token)
+
+    async def sign_up(self, command: SignUp) -> AuthResult:
+        """One unit of work. The token is issued before the commit, so a token failure leaves no account behind (legacy committed first)."""
+        async with self._unit_of_work() as uow:
+            if await uow.accounts.has_active_duplicate(command.username, command.email):
+                raise DuplicateAccount()
+            credential = self._passwords.hash(command.password)  # legacy also hashes while its one connection is checked out
+            account = await uow.accounts.add(command.username, command.email, credential)
+            assert account.id is not None
+            token = self._tokens.issue(account_id=account.id, username=account.username, email=account.email)
+            result = AuthResult(account=_view(account), access_token=token)  # fully built before the commit
+            await uow.commit()
+        return result
 
     async def list_accounts(self, query: ListAccounts) -> list[AccountView]:
         async with self._unit_of_work() as uow:  # a read: never committed

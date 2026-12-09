@@ -2,60 +2,24 @@ import logging
 
 from fastapi import Depends
 from fastapi.encoders import jsonable_encoder
-from starlette.status import (
-    HTTP_200_OK,
-    HTTP_201_CREATED,
-    HTTP_400_BAD_REQUEST,
-)
+from starlette.status import HTTP_200_OK
 
 from app.api.dependencies.database import get_repository
-from app.core import constant, token
+from app.core import constant
 from app.database.repositories.users import UsersRepository
 from app.models.user import User
 from app.schemas.user import (
-    UserAuthOutData,
-    UserInCreate,
     UserInUpdate,
     UserOutData,
     UserResponse,
 )
 from app.services.base import BaseService
-from app.utils import ServiceResult, response_4xx, return_service
+from app.utils import ServiceResult, return_service
 
 logger = logging.getLogger(__name__)
 
 
 class UsersService(BaseService):
-    @return_service
-    async def signup_user(
-        self,
-        user_in: UserInCreate,
-        users_repo: UsersRepository = Depends(get_repository(UsersRepository)),
-        secret_key: str = "",
-    ) -> UserResponse:
-        duplicate_user = await users_repo.get_duplicated_user(user_in=user_in)
-
-        if duplicate_user:
-            return response_4xx(
-                status_code=HTTP_400_BAD_REQUEST,
-                context={"reason": constant.FAIL_VALIDATION_USER_DUPLICATED},
-            )
-
-        created_user = await users_repo.signup_user(user_in=user_in)
-        created_token = token.create_token_for_user(user=created_user, secret_key=secret_key)
-
-        user_data_with_auth = UserAuthOutData.model_validate(created_user)
-
-        user_data_with_auth.token = created_token
-
-        return dict(
-            status_code=HTTP_201_CREATED,
-            content={
-                "message": constant.SUCCESS_SIGN_UP,
-                "data": jsonable_encoder(user_data_with_auth),
-            },
-        )
-
     @return_service
     async def update_user(
         self,

@@ -15,6 +15,20 @@ class AccountReadError(Exception):
         super().__init__(self.reason)
 
 
+class AccountWriteError(Exception):
+    """A database write or commit failed. Carries no driver text, SQL or parameters; Presentation maps it to the same HTTP error as a read failure."""
+
+    code = "database_error"
+    reason = "Database error"
+
+    def __init__(self) -> None:
+        super().__init__(self.reason)
+
+
+class DuplicateAccount(Exception):
+    """An active account already uses this username or e-mail."""
+
+
 class InvalidCredentials(Exception):
     """The token is not acceptable. Fixed reason: never carries token text, claims or library errors."""
 
@@ -39,6 +53,10 @@ class InvalidPassword(Exception):
 
 class PasswordHasher(Protocol):
     def verify(self, plain: str, credential: Credential) -> bool: ...
+
+    def hash(self, plain: str) -> Credential:
+        """A new credential in the legacy format: a fresh salt and the digest of salt + plain."""
+        ...
 
 
 class TokenService(Protocol):
@@ -72,6 +90,14 @@ class AccountRepository(Protocol):
         """The active row with this id, or ``None``. Raises ``AccountReadError`` on a ``DatabaseError``."""
         ...
 
+    async def has_active_duplicate(self, username: str, email: str) -> bool:
+        """Whether an active row has this exact username or this exact e-mail. Raises ``AccountReadError`` on a ``DatabaseError``."""
+        ...
+
+    async def add(self, username: str, email: str, credential: Credential) -> Account:
+        """Insert an active row inside the open unit of work and return its public values. Never commits. Raises ``AccountWriteError`` on a ``DatabaseError``."""
+        ...
+
 
 class AccountUnitOfWork(Protocol):
     """One short-lived session per use case call; ``__aexit__`` always releases it."""
@@ -82,4 +108,6 @@ class AccountUnitOfWork(Protocol):
 
     async def __aexit__(self, exc_type: type[BaseException] | None, exc: BaseException | None, tb: TracebackType | None) -> None: ...
 
-    async def commit(self) -> None: ...
+    async def commit(self) -> None:
+        """Raises ``AccountWriteError`` on a ``DatabaseError``."""
+        ...
