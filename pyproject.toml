@@ -82,8 +82,6 @@ forbidden_modules = [
     "app.composition",
     "app.main",
     "app.api",
-    "app.services",
-    "app.models",
     "app.schemas",
     "app.database",
     "app.core",
@@ -106,8 +104,6 @@ forbidden_modules = [
     "app.composition",
     "app.main",
     "app.api",
-    "app.services",
-    "app.models",
     "app.schemas",
     "app.database",
     "app.core",
@@ -121,14 +117,12 @@ forbidden_modules = [
 ]
 
 [[tool.importlinter.contracts]]
-name = "accounts infrastructure has no HTTP or legacy business imports"
+name = "accounts infrastructure has no HTTP or app database lifecycle imports"
 type = "forbidden"
 source_modules = ["app.modules.accounts.infrastructure"]
 forbidden_modules = [
     "app.modules.accounts.presentation",
     "app.api",
-    "app.services",
-    "app.models",
     "app.schemas",
     "app.database",
     "fastapi",
@@ -148,8 +142,6 @@ source_modules = ["app.modules.accounts.presentation"]
 forbidden_modules = [
     "app.modules.accounts.infrastructure",
     "app.api",
-    "app.services",
-    "app.models",
     "app.database",
     "sqlalchemy",
     "jose",
@@ -163,7 +155,7 @@ forbidden_modules = ["app.modules.accounts.domain"]
 allow_indirect_imports = true
 
 [[tool.importlinter.contracts]]
-name = "legacy HTTP does not assemble account persistence"
+name = "app API does not assemble account persistence"
 type = "forbidden"
 source_modules = ["app.api"]
 forbidden_modules = ["app.modules.accounts.infrastructure", "app.composition"]
@@ -179,8 +171,6 @@ forbidden_modules = [
     "app.composition",
     "app.main",
     "app.api",
-    "app.services",
-    "app.models",
     "app.schemas",
     "app.database",
     "app.core",
@@ -203,8 +193,6 @@ forbidden_modules = [
     "app.composition",
     "app.main",
     "app.api",
-    "app.services",
-    "app.models",
     "app.schemas",
     "app.database",
     "app.core",
@@ -218,14 +206,12 @@ forbidden_modules = [
 ]
 
 [[tool.importlinter.contracts]]
-name = "todos infrastructure has no HTTP or legacy business imports"
+name = "todos infrastructure has no HTTP or app database lifecycle imports"
 type = "forbidden"
 source_modules = ["app.modules.todos.infrastructure"]
 forbidden_modules = [
     "app.modules.todos.presentation",
     "app.api",
-    "app.services",
-    "app.models",
     "app.schemas",
     "app.database",
     "fastapi",
@@ -239,8 +225,6 @@ source_modules = ["app.modules.todos.presentation"]
 forbidden_modules = [
     "app.modules.todos.infrastructure",
     "app.api",
-    "app.services",
-    "app.models",
     "app.database",
     "sqlalchemy",
     "jose",

@@ -7,7 +7,6 @@ from pydantic import BaseModel, ValidationError
 from app.modules.accounts.application.dto import TokenClaims
 from app.modules.accounts.application.ports import InvalidCredentials
 
-# Same values as ``app.core.token``; that module cannot be imported from here (it pulls in legacy schemas/models).
 ALGORITHM = "HS256"
 JWT_SUBJECT = "access"
 ACCESS_TOKEN_EXPIRE_SECONDS = 30 * 60
@@ -37,10 +36,9 @@ class JoseTokenService:
         return jwt.encode(claims, self._secret_key, algorithm=ALGORITHM)
 
     def decode_legacy(self, token: str) -> TokenClaims:
-        """Same rules as ``app.core.token.get_user_from_token``: ``exp`` optional, ``sub`` ignored, claims coerced.
+        """For v1 compatibility, ``exp`` is optional, ``sub`` is ignored, and identity claims are coerced.
 
-        A non-numeric-typed ``exp`` such as ``null`` raises ``TypeError`` inside python-jose; that is left uncaught
-        exactly as the legacy reader leaves it.
+        A non-numeric-typed ``exp`` such as ``null`` still raises an uncaught ``TypeError``.
         """
         try:
             claims = _IdentityClaims(**jwt.decode(token, self._secret_key, algorithms=ALGORITHM))

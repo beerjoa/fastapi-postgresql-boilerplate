@@ -314,11 +314,11 @@ async def test_sql_unit_of_work_closes_its_session_on_exit_and_is_never_shared(p
 LINT = Path(sys.executable).parent / "lint-imports"
 DOMAIN_CONTRACT = "accounts domain is pure and inward-only"
 APPLICATION_CONTRACT = "accounts application is framework-free and inward-only"
-INFRASTRUCTURE_CONTRACT = "accounts infrastructure has no HTTP or legacy business imports"
+INFRASTRUCTURE_CONTRACT = "accounts infrastructure has no HTTP or app database lifecycle imports"
 MODULES_CONTRACT = "modules never import the composition root or the app entry point"
 PRESENTATION_CONTRACT = "accounts presentation reaches data only through application"
 PRESENTATION_DOMAIN_CONTRACT = "accounts presentation does not import domain entities directly"
-HTTP_CONTRACT = "legacy HTTP does not assemble account persistence"
+HTTP_CONTRACT = "app API does not assemble account persistence"
 ACC = "app/modules/accounts"
 
 
@@ -365,7 +365,7 @@ def test_import_contracts_pass_on_an_untouched_isolated_copy(tmp_path: Path) -> 
         pytest.param(DOMAIN_CONTRACT, f"{ACC}/domain/model.py", "import pydantic", id="domain-pydantic"),
         pytest.param(DOMAIN_CONTRACT, f"{ACC}/domain/model.py", "from app.modules.accounts.application import dto", id="domain-imports-application"),
         pytest.param(DOMAIN_CONTRACT, f"{ACC}/domain/model.py", "from app.modules.accounts.infrastructure import persistence", id="domain-imports-infrastructure"),
-        pytest.param(DOMAIN_CONTRACT, f"{ACC}/domain/model.py", "from app.models import user", id="domain-legacy-orm"),
+        pytest.param(DOMAIN_CONTRACT, f"{ACC}/domain/model.py", "import app.schemas.message", id="domain-http-schema"),
         pytest.param(DOMAIN_CONTRACT, f"{ACC}/domain/model.py", "from app.core import settings", id="domain-global-settings"),
         pytest.param(APPLICATION_CONTRACT, f"{ACC}/application/use_cases.py", "import sqlalchemy.ext.asyncio", id="application-sqlalchemy"),
         pytest.param(APPLICATION_CONTRACT, f"{ACC}/application/use_cases.py", "from fastapi import Depends", id="application-fastapi"),
@@ -375,18 +375,18 @@ def test_import_contracts_pass_on_an_untouched_isolated_copy(tmp_path: Path) -> 
         pytest.param(PRESENTATION_CONTRACT, f"{ACC}/presentation/v1/auth.py", "import jose", id="presentation-jose"),
         pytest.param(APPLICATION_CONTRACT, f"{ACC}/application/use_cases.py", "from app.modules.accounts.infrastructure import persistence", id="application-imports-adapter"),
         pytest.param(APPLICATION_CONTRACT, f"{ACC}/application/use_cases.py", "import app.api.v1", id="application-legacy-api"),
-        pytest.param(APPLICATION_CONTRACT, f"{ACC}/application/use_cases.py", "import app.services.base", id="application-legacy-service"),
+        pytest.param(APPLICATION_CONTRACT, f"{ACC}/application/use_cases.py", "import app.database.events", id="application-db-lifecycle"),
         pytest.param(APPLICATION_CONTRACT, f"{ACC}/application/ports.py", "from app.core import settings", id="application-global-settings"),
         pytest.param(INFRASTRUCTURE_CONTRACT, f"{ACC}/infrastructure/persistence.py", "from fastapi import HTTPException", id="infrastructure-fastapi"),
         pytest.param(INFRASTRUCTURE_CONTRACT, f"{ACC}/infrastructure/persistence.py", "import app.api.v1", id="infrastructure-routes"),
-        pytest.param(INFRASTRUCTURE_CONTRACT, f"{ACC}/infrastructure/persistence.py", "import app.services.base", id="infrastructure-legacy-service"),
-        pytest.param(INFRASTRUCTURE_CONTRACT, f"{ACC}/infrastructure/persistence.py", "from app.models import user", id="infrastructure-legacy-orm"),
+        pytest.param(INFRASTRUCTURE_CONTRACT, f"{ACC}/infrastructure/persistence.py", "import app.database.events", id="infrastructure-db-lifecycle"),
+        pytest.param(INFRASTRUCTURE_CONTRACT, f"{ACC}/infrastructure/persistence.py", "import app.schemas.message", id="infrastructure-http-schema"),
         pytest.param(MODULES_CONTRACT, f"{ACC}/infrastructure/persistence.py", "from app import composition", id="module-imports-composition"),
         pytest.param(MODULES_CONTRACT, f"{ACC}/application/dto.py", "from app import main", id="module-imports-main"),
         pytest.param(APPLICATION_CONTRACT, f"{ACC}/application/use_cases.py", "from app.modules.accounts.presentation.v1 import users", id="application-imports-presentation"),
         pytest.param(PRESENTATION_CONTRACT, f"{ACC}/presentation/v1/users.py", "from app.modules.accounts.infrastructure import persistence", id="presentation-imports-adapter"),
         pytest.param(PRESENTATION_DOMAIN_CONTRACT, f"{ACC}/presentation/v1/users.py", "from app.modules.accounts.domain.model import Account", id="presentation-imports-domain"),
-        pytest.param(HTTP_CONTRACT, "app/api/v1/__init__.py", "from app.modules.accounts.infrastructure import persistence", id="legacy-http-imports-adapter"),
+        pytest.param(HTTP_CONTRACT, "app/api/v1/__init__.py", "from app.modules.accounts.infrastructure import persistence", id="app-api-imports-adapter"),
     ],
 )
 def test_injected_boundary_violation_fails_the_import_contracts_in_an_isolated_copy(tmp_path: Path, contract: str, target: str, line: str) -> None:
