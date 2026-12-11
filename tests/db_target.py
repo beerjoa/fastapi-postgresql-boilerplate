@@ -123,4 +123,4 @@ def provision(target: Target):
 
 def reset(engine: Engine) -> None:
     with engine.begin() as conn:
-        conn.execute(text("TRUNCATE TABLE public.users RESTART IDENTITY"))
+        conn.execute(text("TRUNCATE TABLE public.todos, public.users RESTART IDENTITY"))  # explicit list, never CASCADE

@@ -86,7 +86,7 @@ def test_alembic_schema_is_the_checked_in_revision(db) -> None:
         "deleted_at": ("timestamp with time zone", "YES"),
     }
     assert triggers == {"update_user_modtime"}
-    assert head == "b2437a6523e3"
+    assert head == "3f8d2a6c9b41"
 
 
 def test_selected_schema_variant_indexes(db, target) -> None:
