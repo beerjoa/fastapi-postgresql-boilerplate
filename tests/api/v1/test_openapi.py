@@ -1,4 +1,4 @@
-"""BASE-02: runtime route table and OpenAPI summary of the seven v1 routes (observed contract)."""
+"""Runtime route table and OpenAPI contracts for Accounts and Todos."""
 
 from __future__ import annotations
 
@@ -42,16 +42,30 @@ OPENAPI = {
 }
 
 
-async def test_runtime_route_table_has_exactly_the_seven_documented_routes(initialized_app) -> None:
+TODO_ROUTES = {
+    ("GET", "/api/v1/todos", "todos:list"),
+    ("POST", "/api/v1/todos", "todos:create"),
+    ("POST", "/api/v1/todos/{todo_id}/complete", "todos:complete"),
+}
+
+
+async def test_runtime_route_table_has_exactly_the_documented_routes(initialized_app) -> None:
     found = [(method, route.path, route.name) for route in initialized_app.routes if route.path.startswith("/api") for method in (route.methods or ())]
-    assert len(found) == len(ROUTES)
-    assert set(found) == ROUTES
+    assert len(found) == len(ROUTES | TODO_ROUTES)
+    assert set(found) == ROUTES | TODO_ROUTES
 
 
-async def test_openapi_describes_the_seven_routes(client) -> None:
+async def test_openapi_preserves_accounts_and_adds_todos(client) -> None:
     spec = (await client.get("/openapi.json")).json()
-    assert {(m.upper(), p) for p, ops in spec["paths"].items() for m in ops} == set(OPENAPI)
-    assert spec["components"]["securitySchemes"] == {"RWAPIKeyHeader": {"type": "apiKey", "in": "header", "name": "Authorization"}}
+    assert {(m.upper(), p) for p, ops in spec["paths"].items() for m in ops} == set(OPENAPI) | {(m, p) for m, p, _ in TODO_ROUTES}
+    assert spec["components"]["securitySchemes"] == {
+        "RWAPIKeyHeader": {"type": "apiKey", "in": "header", "name": "Authorization"},
+        "HTTPBearer": {"type": "http", "scheme": "bearer"},
+    }
+    for method, path, _ in TODO_ROUTES:
+        operation = spec["paths"][path][method.lower()]
+        assert operation["security"] == [{"HTTPBearer": []}]
+        assert operation["responses"]["401"]["content"]["application/json"]["schema"] == {"$ref": "#/components/schemas/TodoErrorResponse"}
     for (method, path), (op_id, tag, params, body, ok, secured) in OPENAPI.items():
         op = spec["paths"][path][method.lower()]
         assert op["operationId"] == op_id, (method, path)
@@ -60,6 +74,8 @@ async def test_openapi_describes_the_seven_routes(client) -> None:
         ref = op.get("requestBody", {}).get("content", {}).get("application/json", {}).get("schema", {}).get("$ref")
         assert ref == (f"#/components/schemas/{body}" if body else None)
         assert op["responses"][ok]["content"]["application/json"]["schema"] == {"$ref": "#/components/schemas/UserResponse"}
+        for error in ("400", "500"):
+            assert op["responses"][error]["content"]["application/json"]["schema"] == {"$ref": "#/components/schemas/ErrorResponse"}
         assert op.get("security") == ([{"RWAPIKeyHeader": []}] if secured else None)
 
     listing = spec["paths"]["/api/v1/users"]["get"]

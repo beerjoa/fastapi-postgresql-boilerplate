@@ -13,10 +13,10 @@ from starlette.status import (
 from app.modules.todos.application.dto import CreateTodo, ListTodos
 from app.modules.todos.application.ports import InvalidTitle, TodoNotFound, TodoReadError, TodoWriteError
 from app.modules.todos.application.use_cases import TodoUseCases
-from app.modules.todos.presentation.v1.schemas import CreateTodoBody, ErrorResponse, TodoListResponse, TodoOut, TodoResponse
+from app.modules.todos.presentation.v1.schemas import CreateTodoBody, TodoErrorResponse, TodoListResponse, TodoOut, TodoResponse
 
-_AUTH_ERROR = {"model": ErrorResponse, "description": "Authentication failed (raised by the injected owner dependency)"}
-_DATABASE_ERROR = {"model": ErrorResponse, "description": "Database error"}
+_AUTH_ERROR = {"model": TodoErrorResponse, "description": "Authentication failed (raised by the injected owner dependency)"}
+_DATABASE_ERROR = {"model": TodoErrorResponse, "description": "Database error"}
 
 
 def _database_error(error: TodoReadError | TodoWriteError) -> HTTPException:
@@ -27,7 +27,7 @@ def create_router(
     get_todos: Callable[[Request], TodoUseCases],
     current_owner_id: Callable[..., Awaitable[int]],
 ) -> APIRouter:
-    """Unmounted router; the composition root mounts it at ``/api/v1/todos``.
+    """Router that ``app.api.v1`` mounts once at ``/todos`` under the API prefix (``/api/v1/todos``).
 
     ``current_owner_id`` authenticates and returns the owner's id. Its failures (401 or anything else) are not caught or remapped here.
     FastAPI parses JSON before resolving dependencies. After parsing, the owner dependency runs before route parameter validation.
@@ -78,7 +78,7 @@ def create_router(
         "/{todo_id}/complete",
         status_code=HTTP_200_OK,
         response_model=TodoResponse,
-        responses={HTTP_401_UNAUTHORIZED: _AUTH_ERROR, HTTP_404_NOT_FOUND: {"model": ErrorResponse}, HTTP_500_INTERNAL_SERVER_ERROR: _DATABASE_ERROR},
+        responses={HTTP_401_UNAUTHORIZED: _AUTH_ERROR, HTTP_404_NOT_FOUND: {"model": TodoErrorResponse}, HTTP_500_INTERNAL_SERVER_ERROR: _DATABASE_ERROR},
         name="todos:complete",
     )
     async def complete_todo(

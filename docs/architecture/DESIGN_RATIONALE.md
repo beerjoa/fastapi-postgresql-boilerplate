@@ -166,7 +166,11 @@ PATCH와 DELETE가 동일한 활성 행 잠금을 사용한다. PATCH가 먼저 
 
 로컬 Docker의 두 지원 스키마에서 기존 앱을 그대로 실행한 채 추가형 리비전을 적용했다. 쓰기 잠금을 유지하고 마이그레이션 세션에 `lock_timeout` 1.5초를 적용하자, 시도가 중단되고 `b2437a6523e3`과 기존 `users`가 유지됐다. 잠금 해제 후 재시도에서 새 리비전, 테이블, FK 및 인덱스를 확인했다. 다른 환경에서는 적용 전 `todos` 객체 충돌과 외부 계정 정리 작업을 확인하고 자체 기준으로 `lock_timeout`을 정한다. 실패하면 앱 출시를 멈춘다. 현재 리비전, 테이블, FK, 인덱스를 확인한 후 재시도 여부를 정한다.
 
-`TODO-03`에서 주입할 주체는 엄격한 계정 인증 결과의 ID다. 할 일 API의 401에는 `WWW-Authenticate: Bearer`가 있어야 한다. 미등록 라우터의 테스트만으로는 실제 앱의 공통 HTTP 예외 처리기가 이 헤더를 보존한다고 볼 수 없다. 라우터를 연결할 때 기존 계정 응답은 바꾸지 않고 새 401을 실제 앱에서 검증한다.
+`TODO-03`은 앱 수명주기에 `TodoUseCases`를 조립하고 `/todos` 라우터를 한 번만 등록한다. 조립부는 기존 세션 팩토리와 UTC 시계를 주입한다. 할 일 작업 단위와 인증 조회는 세션을 공유하지 않는다. Todos는 `Authorization: Bearer`로 Accounts의 엄격한 인증을 호출한 결과에서 계정 ID만 받는다. 기존 계정 보호 라우트는 설정 기반 헤더와 이메일 기반 인증을 계속 사용한다.
+
+새 라우트는 잘못된 자격 증명과 비활성 계정에 같은 401을 반환한다. HTTP 예외 처리기는 401의 명시적 `WWW-Authenticate: Bearer`만 전달한다. 인증 DB 읽기 실패는 자격 증명 오류가 아닌 500이다. `TodoErrorResponse`라는 별도 모델 이름을 사용해 OpenAPI의 기존 `ErrorResponse` 참조를 보존한다.
+
+코드 복구는 `TODO-02`를 포함하되 할 일 라우트를 등록하지 않은 빌드로 돌아간다. 두 로컬 지원 스키마에서 동일 DB를 유지하고 기존 7개 경로와 할 일 행 보존을 확인했다. 리비전을 내리거나 계정 탈퇴로 할 일 데이터를 삭제하지 않는다.
 
 [이슈 #3]: https://github.com/beerjoa/fastapi-postgresql-boilerplate/issues/3
 [이슈 #4]: https://github.com/beerjoa/fastapi-postgresql-boilerplate/issues/4

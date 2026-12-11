@@ -65,7 +65,8 @@ class TodoRepository(Protocol):
 class TodoUnitOfWork(Protocol):
     """One short-lived session per use case call; ``__aexit__`` always releases it."""
 
-    todos: TodoRepository
+    @property
+    def todos(self) -> TodoRepository: ...
 
     async def __aenter__(self) -> Self: ...
 

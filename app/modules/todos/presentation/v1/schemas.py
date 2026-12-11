@@ -37,5 +37,5 @@ class TodoListResponse(BaseModel):
     data: list[TodoOut]
 
 
-class ErrorResponse(BaseModel):
+class TodoErrorResponse(BaseModel):
     detail: str
