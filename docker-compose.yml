@@ -5,7 +5,7 @@ networks:
     driver: bridge
 
 volumes:
-  postgresql_data: 
+  postgresql_data_v16:
     driver: local
 
 services:
@@ -27,16 +27,22 @@ services:
     networks:
       - fpb-net
     depends_on:
-      - postgresql
+      postgresql:
+        condition: service_healthy
 
   # Database
   postgresql:
     container_name: postgresql
-    image: postgres:12.2-alpine
+    image: postgres:16.15
     env_file:
       - ".db.env"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 5s
+      retries: 10
     volumes:
-      - postgresql_data:/var/lib/postgresql/data
+      - postgresql_data_v16:/var/lib/postgresql/data
     ports:
       - "5432:5432"
     restart: always
