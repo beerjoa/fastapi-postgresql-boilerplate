@@ -30,7 +30,7 @@ jobs:
         schema: [current, historical_unique_indexes]
     services:
       postgres:
-        image: postgres:14
+        image: postgres:16.15
         env:
           POSTGRES_DB: accounts_p0_test_ci_suite
           POSTGRES_USER: p0_runner
