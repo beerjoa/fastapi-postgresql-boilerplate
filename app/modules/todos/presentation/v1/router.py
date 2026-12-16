@@ -1,6 +1,9 @@
 from collections.abc import Awaitable, Callable
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from fastapi.routing import APIRoute
 from starlette.status import (
     HTTP_200_OK,
     HTTP_201_CREATED,
@@ -23,6 +26,20 @@ def _database_error(error: TodoReadError | TodoWriteError) -> HTTPException:
     return HTTPException(status_code=HTTP_500_INTERNAL_SERVER_ERROR, detail=error.reason)
 
 
+class _TodoValidationRoute(APIRoute):
+    def get_route_handler(self) -> Callable[[Request], Awaitable[Response]]:
+        route_handler = super().get_route_handler()
+
+        async def handler(request: Request) -> Response:
+            try:
+                return await route_handler(request)
+            except RequestValidationError as exc:
+                detail = [{"type": error["type"], "loc": error["loc"], "msg": error["msg"]} for error in exc.errors()]
+                return JSONResponse({"detail": detail}, status_code=HTTP_422_UNPROCESSABLE_ENTITY)
+
+        return handler
+
+
 def create_router(
     get_todos: Callable[[Request], TodoUseCases],
     current_owner_id: Callable[..., Awaitable[int]],
@@ -32,7 +49,7 @@ def create_router(
     ``current_owner_id`` authenticates and returns the owner's id. Its failures (401 or anything else) are not caught or remapped here.
     FastAPI parses JSON before resolving dependencies. After parsing, the owner dependency runs before route parameter validation.
     """
-    router = APIRouter()
+    router = APIRouter(route_class=_TodoValidationRoute)
 
     @router.post(
         "",

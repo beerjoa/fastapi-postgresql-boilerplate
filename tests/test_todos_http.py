@@ -183,6 +183,19 @@ async def test_malformed_create_bodies_are_422(harness: Harness, payload) -> Non
     assert response.status_code == 422 and harness.log == []
 
 
+@pytest.mark.asyncio
+async def test_wrong_type_create_body_is_422_with_only_allowlisted_fields(harness: Harness) -> None:
+    async with _client(harness) as client:
+        response = await client.post(PREFIX, json={"title": {"note": "ordinary-value"}}, headers=AUTH)
+
+    assert response.status_code == 422
+    (error,) = response.json()["detail"]
+    assert set(error) == {"type", "loc", "msg"}
+    assert error["loc"] == ["body", "title"]
+    assert "ordinary-value" not in response.text
+    assert harness.repository.calls == [] and harness.log == []
+
+
 # --------------------------------------------------------------------------- list
 
 
