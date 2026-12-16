@@ -34,7 +34,7 @@ jobs:
         env:
           POSTGRES_DB: accounts_p0_test_ci_suite
           POSTGRES_USER: p0_runner
-          POSTGRES_PASSWORD: disposable-test-only
+          POSTGRES_PASSWORD: disposable-test-only@
         ports:
           - 5432/tcp
         options: >-
@@ -51,6 +51,6 @@ jobs:
       - run: poetry install --no-root
       - run: poetry run python -m pytest -q
         env:
-          TEST_DB_URL: postgresql+asyncpg://p0_runner:disposable-test-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/accounts_p0_test_ci_suite
+          TEST_DB_URL: postgresql+asyncpg://p0_runner:disposable-test-only%40@127.0.0.1:${{ job.services.postgres.ports[5432] }}/accounts_p0_test_ci_suite
           TEST_DB_APPROVED_NAME: accounts_p0_test_ci_suite
           TEST_DB_SCHEMA_VARIANT: ${{ matrix.schema }}
