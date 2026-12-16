@@ -17,7 +17,7 @@ from app.modules.accounts.application.ports import (
     InvalidPassword,
 )
 from app.modules.accounts.application.use_cases import AccountUseCases
-from app.schemas.user import UserAuthOutData, UserInCreate, UserInSignIn, UserOutData, UserResponse, UserTokenData
+from app.modules.accounts.presentation.v1.schemas import UserAuthOutData, UserInCreate, UserInSignIn, UserOutData, UserResponse, UserTokenData
 from app.utils.app_exceptions import ERROR_RESPONSES, AppExceptionCase, response_4xx
 
 

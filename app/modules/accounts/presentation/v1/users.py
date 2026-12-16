@@ -11,7 +11,7 @@ from app.core import constant
 from app.modules.accounts.application.dto import UNSET, AccountView, ListAccounts, UpdateAccount
 from app.modules.accounts.application.ports import AccountReadError, AccountWriteError, ActiveAccountNotFound
 from app.modules.accounts.application.use_cases import AccountUseCases
-from app.schemas.user import UserInUpdate, UserOutData, UserResponse
+from app.modules.accounts.presentation.v1.schemas import UserInUpdate, UserOutData, UserResponse
 from app.utils.app_exceptions import ERROR_RESPONSES, AppExceptionCase, response_4xx
 
 
