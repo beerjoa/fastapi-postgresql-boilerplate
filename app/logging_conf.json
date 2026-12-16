@@ -1,6 +1,6 @@
 {
     "logger": {
-        "path": "/var/logs/app",
+        "path": "logs",
         "filename": "access.log",
         "level": "debug",
         "rotation": "1 days",
