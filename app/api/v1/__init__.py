@@ -3,11 +3,11 @@ from fastapi.exceptions import HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from starlette.status import HTTP_401_UNAUTHORIZED, HTTP_500_INTERNAL_SERVER_ERROR
 
-from app.api.dependencies.auth_header import get_auth_token_from_header
 from app.modules.accounts.application.ports import AccountReadError, ActiveAccountNotFound, InvalidCredentials
 from app.modules.accounts.application.use_cases import AccountUseCases
 from app.modules.accounts.presentation.v1.auth import create_legacy_account_dependency
 from app.modules.accounts.presentation.v1.auth import create_router as create_auth_router
+from app.modules.accounts.presentation.v1.auth_header import get_auth_token_from_header
 from app.modules.accounts.presentation.v1.users import create_router as create_users_router
 from app.modules.todos.application.use_cases import TodoUseCases
 from app.modules.todos.presentation.v1.router import create_router as create_todos_router

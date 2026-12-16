@@ -1,4 +1,4 @@
-"""The ``Authorization`` header contract shared by legacy and account routes.
+"""The legacy Accounts ``Authorization`` header contract.
 
 Only the header is parsed here: no token is verified and no database or ORM type is imported.
 """
