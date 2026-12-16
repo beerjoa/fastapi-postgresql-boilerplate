@@ -1,5 +1,5 @@
-from app.core import security
 from app.modules.accounts.domain.model import Credential
+from app.modules.accounts.infrastructure import security
 
 
 class LegacyPasswordHasher:

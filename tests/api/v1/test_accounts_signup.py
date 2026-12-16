@@ -55,7 +55,7 @@ def _commit_counter(initialized_app) -> tuple[list[int], object]:
 
 @pytest.mark.asyncio
 async def test_signup_response_shape_and_stored_row(client, db, initialized_app, monkeypatch) -> None:
-    from app.core import security  # imported late: the settings guard must run before the first app import
+    from app.modules.accounts.infrastructure import security
 
     commits, pool = _commit_counter(initialized_app)
     checked_out_while_hashing: list[int] = []

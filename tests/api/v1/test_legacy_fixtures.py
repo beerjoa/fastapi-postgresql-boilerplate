@@ -33,7 +33,7 @@ def test_fixture_derivations_are_reproducible() -> None:
 
 @pytest.mark.asyncio
 async def test_legacy_hash_signs_in_and_legacy_token_authenticates(client, db, initialized_app, monkeypatch) -> None:
-    from app.core import security
+    from app.modules.accounts.infrastructure import security
 
     _insert_legacy_row(db)
     app_engine = initialized_app.state.pool.kw["bind"].sync_engine
