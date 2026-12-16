@@ -44,9 +44,7 @@ def create_router(
     get_todos: Callable[[Request], TodoUseCases],
     current_owner_id: Callable[..., Awaitable[int]],
 ) -> APIRouter:
-    """Router that ``app.api.v1`` mounts once at ``/todos`` under the API prefix (``/api/v1/todos``).
-
-    ``current_owner_id`` authenticates and returns the owner's id. Its failures (401 or anything else) are not caught or remapped here.
+    """``current_owner_id`` authenticates and returns the owner's id. Its failures (401 or anything else) are not caught or remapped here.
     FastAPI parses JSON before resolving dependencies. After parsing, the owner dependency runs before route parameter validation.
     """
     router = APIRouter(route_class=_TodoValidationRoute)

@@ -11,7 +11,7 @@ from fastapi.openapi.docs import (
 )
 from starlette.staticfiles import StaticFiles
 
-from app.api.v1 import api_router
+from app.api.v1.router import api_router
 from app.core import settings
 from app.core.events import create_start_app_handler, create_stop_app_handler
 from app.utils import (
