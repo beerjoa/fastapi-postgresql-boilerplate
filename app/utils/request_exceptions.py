@@ -6,7 +6,10 @@ from fastapi.responses import JSONResponse
 
 
 async def http_exception_handler(request: Request, exc: HTTPException) -> JSONResponse:
-    return JSONResponse({"detail": exc.detail}, status_code=exc.status_code)
+    headers = None
+    if exc.status_code == status.HTTP_401_UNAUTHORIZED and (exc.headers or {}).get("WWW-Authenticate") == "Bearer":
+        headers = {"WWW-Authenticate": "Bearer"}
+    return JSONResponse({"detail": exc.detail}, status_code=exc.status_code, headers=headers)
 
 
 async def request_validation_exception_handler(request: Request, exc: RequestValidationError) -> JSONResponse:

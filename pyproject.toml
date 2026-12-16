@@ -42,6 +42,7 @@ pytest-cov = "^4.1.0"
 asgi-lifespan = "^2.1.0"
 pytest-asyncio = "^0.23.5.post1"
 ruff = "^0.3.2"
+import-linter = "~2.5"
 
 [tool.ruff]
 exclude = []
@@ -64,6 +65,182 @@ skip-magic-trailing-comma = false
 line-ending = "auto"
 docstring-code-format = false
 docstring-code-line-length = "dynamic"
+
+[tool.importlinter]
+root_package = "app"
+include_external_packages = true
+
+# ARCHITECTURE_RULES R2/R7.
+[[tool.importlinter.contracts]]
+name = "accounts domain is pure and inward-only"
+type = "forbidden"
+source_modules = ["app.modules.accounts.domain"]
+forbidden_modules = [
+    "app.modules.accounts.application",
+    "app.modules.accounts.infrastructure",
+    "app.modules.accounts.presentation",
+    "app.composition",
+    "app.main",
+    "app.api",
+    "app.schemas",
+    "app.database",
+    "app.core",
+    "app.utils",
+    "fastapi",
+    "starlette",
+    "pydantic",
+    "pydantic_settings",
+    "sqlalchemy",
+    "jose",
+]
+
+[[tool.importlinter.contracts]]
+name = "accounts application is framework-free and inward-only"
+type = "forbidden"
+source_modules = ["app.modules.accounts.application"]
+forbidden_modules = [
+    "app.modules.accounts.infrastructure",
+    "app.modules.accounts.presentation",
+    "app.composition",
+    "app.main",
+    "app.api",
+    "app.schemas",
+    "app.database",
+    "app.core",
+    "app.utils",
+    "fastapi",
+    "starlette",
+    "pydantic",
+    "pydantic_settings",
+    "sqlalchemy",
+    "jose",
+]
+
+[[tool.importlinter.contracts]]
+name = "accounts infrastructure has no HTTP or app database lifecycle imports"
+type = "forbidden"
+source_modules = ["app.modules.accounts.infrastructure"]
+forbidden_modules = [
+    "app.modules.accounts.presentation",
+    "app.api",
+    "app.schemas",
+    "app.database",
+    "fastapi",
+    "starlette",
+]
+
+[[tool.importlinter.contracts]]
+name = "modules never import the composition root or the app entry point"
+type = "forbidden"
+source_modules = ["app.modules"]
+forbidden_modules = ["app.composition", "app.main"]
+
+[[tool.importlinter.contracts]]
+name = "accounts presentation reaches data only through application"
+type = "forbidden"
+source_modules = ["app.modules.accounts.presentation"]
+forbidden_modules = [
+    "app.modules.accounts.infrastructure",
+    "app.api",
+    "app.database",
+    "sqlalchemy",
+    "jose",
+]
+
+[[tool.importlinter.contracts]]
+name = "accounts presentation does not import domain entities directly"
+type = "forbidden"
+source_modules = ["app.modules.accounts.presentation"]
+forbidden_modules = ["app.modules.accounts.domain"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "app API does not assemble account persistence"
+type = "forbidden"
+source_modules = ["app.api"]
+forbidden_modules = ["app.modules.accounts.infrastructure", "app.composition"]
+
+[[tool.importlinter.contracts]]
+name = "todos domain is pure and inward-only"
+type = "forbidden"
+source_modules = ["app.modules.todos.domain"]
+forbidden_modules = [
+    "app.modules.todos.application",
+    "app.modules.todos.infrastructure",
+    "app.modules.todos.presentation",
+    "app.composition",
+    "app.main",
+    "app.api",
+    "app.schemas",
+    "app.database",
+    "app.core",
+    "app.utils",
+    "fastapi",
+    "starlette",
+    "pydantic",
+    "pydantic_settings",
+    "sqlalchemy",
+    "jose",
+]
+
+[[tool.importlinter.contracts]]
+name = "todos application is framework-free and inward-only"
+type = "forbidden"
+source_modules = ["app.modules.todos.application"]
+forbidden_modules = [
+    "app.modules.todos.infrastructure",
+    "app.modules.todos.presentation",
+    "app.composition",
+    "app.main",
+    "app.api",
+    "app.schemas",
+    "app.database",
+    "app.core",
+    "app.utils",
+    "fastapi",
+    "starlette",
+    "pydantic",
+    "pydantic_settings",
+    "sqlalchemy",
+    "jose",
+]
+
+[[tool.importlinter.contracts]]
+name = "todos infrastructure has no HTTP or app database lifecycle imports"
+type = "forbidden"
+source_modules = ["app.modules.todos.infrastructure"]
+forbidden_modules = [
+    "app.modules.todos.presentation",
+    "app.api",
+    "app.schemas",
+    "app.database",
+    "fastapi",
+    "starlette",
+]
+
+[[tool.importlinter.contracts]]
+name = "todos presentation reaches data only through application"
+type = "forbidden"
+source_modules = ["app.modules.todos.presentation"]
+forbidden_modules = [
+    "app.modules.todos.infrastructure",
+    "app.api",
+    "app.database",
+    "sqlalchemy",
+    "jose",
+]
+
+[[tool.importlinter.contracts]]
+name = "todos presentation does not import domain entities directly"
+type = "forbidden"
+source_modules = ["app.modules.todos.presentation"]
+forbidden_modules = ["app.modules.todos.domain"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "accounts and todos are independent of each other, directly and transitively"
+type = "independence"
+modules = ["app.modules.accounts", "app.modules.todos"]
 
 [build-system]
 requires = ["poetry-core>=1.8.0"]

@@ -41,7 +41,7 @@ it was powerful for building data-driven applications using schema for data vali
 - 🐍 [Python 3.12](https://docs.python.org/3.12/) - A programming language that lets you work quickly and integrate systems more effectively.
 - 🚀 [FastAPI](https://fastapi.tiangolo.com) - A modern, fast (high-performance), web framework for building APIs with Python 3.8+ based on standard Python type hints.
 - 🐳 [Docker](https://docs.docker.com) - A platform designed to help developers build, share, and run container applications.
-- 🐘 [PostgreSQL](https://www.postgresql.org/docs/) - An open-source object-relational database system.
+- 🐘 [PostgreSQL 16.15](https://www.postgresql.org/docs/16/) - An open-source object-relational database system.
 - 💾 [SQLAlchemy](https://docs.sqlalchemy.org/en/20/) - the Python SQL toolkit and Object Relational Mapper.
 - 📦 [Poetry](https://python-poetry.org/docs) - A tool for dependency management and packaging in Python.
 - 🧪 [Pytest](https://docs.pytest.org/en/8.0.x/) -  A framework that makes writing small, readable tests easy.
@@ -59,12 +59,11 @@ it was powerful for building data-driven applications using schema for data vali
 
 - Python 3.12
 - Poetry
-- PostgreSQL
-- Docker
+- Docker with Docker Compose
 
 ## Getting Started
 
-Every command below except `build` and `run` is executed in a docker container.
+Docker Compose and CI both use `postgres:16.15`. Update the image tags in `docker-compose.yml` and `.github/workflows/tests.yml` together. Run the test suite against a separate local PostgreSQL 16.15 instance.
 
 ### Set Environment Variables
 
@@ -75,37 +74,55 @@ $ cp .env.example .env
 $ cp .db.env.example .db.env
 ```
 
-### Build and run the app with Docker Compose
+With `APP_ENV=prod`, provide `SECRET_KEY` to both the app and Alembic processes through your deployment environment. Use a new random key with at least 32 bytes after trimming. The processes reject missing or shorter keys. After rotating the signing key, users must sign in again. Keep the new key if you roll back the application code.
+
+### Start the local stack
+
+Build the app image, wait for PostgreSQL to become healthy, then apply the Accounts and Todos migrations before starting the app:
 
 ```bash
-# Build docker image
-$ docker compose build
-
-# Run the app in the background
-$ docker compose up -d
-
-# Watch logs
-$ docker compose logs -f
-
-# Execute a command in a running container
-$ docker compose exec app <command>
+docker compose build app &&
+  docker compose up -d --wait postgresql &&
+  docker compose run --rm -T app poetry run alembic upgrade head &&
+  docker compose up -d app
 ```
 
-### Migrate database
+Open [Swagger UI](http://localhost:8000/docs) or run `docker compose logs -f app` to watch the app logs.
 
-**before test or use the app, you need to migrate the database.**
+### Run Compose with production settings
+
+Export `SECRET_KEY` from your secret store. Keep the key out of the mounted `.env` file. You can leave `APP_ENV=dev` in that file. The override sets `APP_ENV=prod` and passes the key to Alembic and the app. Use both Compose files for each command:
 
 ```bash
-# init User table
-$ docker compose exec app poetry run alembic upgrade head
+docker compose -f docker-compose.yml -f docker-compose.prod.yml build app &&
+  docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --wait postgresql &&
+  docker compose -f docker-compose.yml -f docker-compose.prod.yml run --rm -T app poetry run alembic upgrade head &&
+  docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d app
 ```
+
+This override selects production application settings for local verification; it is not a production deployment configuration.
+
+### Keep data from an existing PostgreSQL 12.2 stack
+
+Stop the old Compose stack with `docker compose down` before starting the new one. Do not pass `--volumes` or remove the old volume.
+
+PostgreSQL 16.15 uses `postgresql_data_v16`. Compose leaves the old `postgresql_data` volume untouched. The new volume starts empty; Alembic creates the schema but does not transfer data. To keep your old data, back it up with the old PostgreSQL server and plan a [logical dump and restore](https://www.postgresql.org/docs/16/upgrading.html) into PostgreSQL 16 before running `alembic upgrade head` against the restored database. Do not mount the PostgreSQL 12.2 data directory in PostgreSQL 16.
+
+Rolling back app code does not roll back the database schema or data. When rolling back to a compatible app revision, keep this Compose configuration so the app still uses PostgreSQL 16.15 and `postgresql_data_v16`.
 
 ### Test
 
+Use a dedicated PostgreSQL instance on numeric loopback. Create a new empty database named `accounts_p0_test_<suffix>` for each test run. Use a disposable test role with permission to migrate that database. Never aim these commands at a shared or deployed database.
+
+From the repository root, install the locked dependencies with `poetry install --no-root`. Ensure runtime database overrides such as `DB_URL` and `PG*` variables are not exported. Set the test URL and approve its database name explicitly:
+
 ```bash
-# Run unit tests using pytest
-$ docker compose exec app poetry run pytest
+export TEST_DB_URL='postgresql+asyncpg://user:password@127.0.0.1:55432/accounts_p0_test_local'
+export TEST_DB_APPROVED_NAME=accounts_p0_test_local
+poetry run python -m pytest -q
 ```
+
+Pytest applies Alembic and resets the test data between cases. It leaves the migrated database in place. Use a different fresh database to rerun the suite with `TEST_DB_SCHEMA_VARIANT=historical_unique_indexes` or to run a single test.
 
 ### Lint and format
 

@@ -1,0 +1,5 @@
+services:
+  app:
+    environment:
+      APP_ENV: prod
+      SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in the deployment environment}

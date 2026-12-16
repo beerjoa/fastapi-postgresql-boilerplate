@@ -5,6 +5,7 @@
 .env
 
 .env.*
+.db.env
 .db.env.*
 
 .backup
