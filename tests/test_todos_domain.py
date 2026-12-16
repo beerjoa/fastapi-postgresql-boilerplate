@@ -44,6 +44,16 @@ def test_title_rejects_nul_without_echoing_the_input(raw: str) -> None:
     assert str(raised.value) == "Title must not contain NUL characters"
 
 
+@pytest.mark.parametrize("raw", ["\ud800", "title\udfff"])
+def test_title_rejects_text_that_cannot_be_encoded_as_utf8(raw: str) -> None:
+    with pytest.raises(InvalidTodoTitle, match="^Title must be valid UTF-8$"):
+        TodoTitle(raw)
+
+
+def test_title_accepts_non_bmp_unicode() -> None:
+    assert TodoTitle("  한글 \U0001f680  ").value == "한글 \U0001f680"
+
+
 def test_invalid_title_error_never_echoes_the_input() -> None:
     with pytest.raises(InvalidTodoTitle) as raised:
         TodoTitle("s3cret-" + "x" * 130)

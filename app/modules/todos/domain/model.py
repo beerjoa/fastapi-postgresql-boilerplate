@@ -20,6 +20,10 @@ class TodoTitle:
             raise InvalidTodoTitle(f"Title must be 1-{MAX_TITLE_LENGTH} characters after trimming")
         if "\x00" in trimmed:
             raise InvalidTodoTitle("Title must not contain NUL characters")
+        try:
+            trimmed.encode("utf-8")
+        except UnicodeEncodeError:
+            raise InvalidTodoTitle("Title must be valid UTF-8") from None
         object.__setattr__(self, "value", trimmed)
 
 
