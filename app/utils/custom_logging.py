@@ -37,9 +37,11 @@ class CustomizeLogger:
     def make_logger(cls, config_path: Path):
         config = cls.load_logging_config(config_path)
         logging_config = config.get("logger")
+        project_root = config_path.resolve().parents[1]  # config lives in app/
+        logfile = project_root / logging_config["path"] / logging_config["filename"]
 
         logger = cls.customize_logging(
-            Path(logging_config.get("path")) / logging_config.get("filename"),
+            logfile,
             level=logging_config.get("level"),
             retention=logging_config.get("retention"),
             rotation=logging_config.get("rotation"),

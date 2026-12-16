@@ -55,7 +55,7 @@ def test_db(target: Target) -> Iterator[Engine]:
 
 @pytest.fixture(scope="session")
 def _app_logs_in_tmp(test_db: Engine, tmp_path_factory) -> Iterator[None]:
-    """The app logger writes to /var/logs/app; redirect only that file sink to a tmp dir."""
+    """Keep integration logs in a temporary directory, not in project logs/."""
     from app.utils.custom_logging import CustomizeLogger
 
     log_dir = str(tmp_path_factory.mktemp("app-logs"))
