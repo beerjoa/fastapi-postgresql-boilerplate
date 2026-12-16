@@ -89,6 +89,19 @@ docker compose build app &&
 
 Open [Swagger UI](http://localhost:8000/docs) or run `docker compose logs -f app` to watch the app logs.
 
+### Run Compose with production settings
+
+Export `SECRET_KEY` from your secret store. Keep the key out of the mounted `.env` file. You can leave `APP_ENV=dev` in that file. The override sets `APP_ENV=prod` and passes the key to Alembic and the app. Use both Compose files for each command:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.prod.yml build app &&
+  docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --wait postgresql &&
+  docker compose -f docker-compose.yml -f docker-compose.prod.yml run --rm -T app poetry run alembic upgrade head &&
+  docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d app
+```
+
+This override selects production application settings for local verification; it is not a production deployment configuration.
+
 ### Keep data from an existing PostgreSQL 12.2 stack
 
 Stop the old Compose stack with `docker compose down` before starting the new one. Do not pass `--volumes` or remove the old volume.
