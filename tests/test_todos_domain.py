@@ -37,6 +37,13 @@ def test_title_length_limit_is_120_characters_after_trimming() -> None:
     assert TodoTitle("가" * 120).value == "가" * 120  # characters, not bytes
 
 
+@pytest.mark.parametrize("raw", ["\x00", "\x00start", "mid\x00dle", "end\x00", "가" * 119 + "\x00"])
+def test_title_rejects_nul_without_echoing_the_input(raw: str) -> None:
+    with pytest.raises(InvalidTodoTitle) as raised:
+        TodoTitle(raw)
+    assert str(raised.value) == "Title must not contain NUL characters"
+
+
 def test_invalid_title_error_never_echoes_the_input() -> None:
     with pytest.raises(InvalidTodoTitle) as raised:
         TodoTitle("s3cret-" + "x" * 130)

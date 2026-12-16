@@ -46,7 +46,7 @@ async def test_delete_uses_database_clock_and_rolls_back_on_commit_failure(clien
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize(("first", "second"), [("PATCH", "DELETE"), ("DELETE", "PATCH"), ("DELETE", "DELETE")])
+@pytest.mark.parametrize(("first", "second"), [("PATCH", "DELETE"), ("DELETE", "PATCH"), ("DELETE", "DELETE"), ("CHANGE_EMAIL", "PATCH"), ("CHANGE_EMAIL", "DELETE")])
 async def test_writes_serialize_on_the_same_account(client, db, monkeypatch, first, second):
     actor = await signup(client, USER_A)
     headers = bearer(actor["token"])
@@ -61,7 +61,11 @@ async def test_writes_serialize_on_the_same_account(client, db, monkeypatch, fir
             await release.wait()
         await original(session)
 
+    new_email = "renamed@example.test"
+
     async def request(method):
+        if method == "CHANGE_EMAIL":
+            return await client.patch(USERS, headers=headers, json={"email": new_email})
         if method == "PATCH":
             return await client.patch(USERS, headers=headers, json={"username": "renamed_before_delete"})
         return await client.delete(USERS, headers=headers)
@@ -90,7 +94,12 @@ async def test_writes_serialize_on_the_same_account(client, db, monkeypatch, fir
 
     assert first_response.status_code == 200
     stored = fetch_user_row(db, actor["id"])
-    assert stored is not None and stored["deleted_at"] is not None
+    assert stored is not None
+    if first == "CHANGE_EMAIL":
+        assert (second_response.status_code, second_response.json()) == (400, {"detail": "No user matched with email."})
+        assert stored["email"] == new_email and stored["username"] == USER_A["username"] and stored["deleted_at"] is None
+        return
+    assert stored["deleted_at"] is not None
     if first == "PATCH":
         assert second_response.status_code == 200
         assert second_response.json()["data"]["username"] == stored["username"] == "renamed_before_delete"

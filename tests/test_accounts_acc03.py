@@ -290,7 +290,7 @@ async def test_resolve_legacy_account_without_an_active_row_is_a_distinct_error(
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("method", ["resolve_legacy_account", "authenticate_principal"])
+@pytest.mark.parametrize("method", ["resolve_legacy_account", "authenticate_account_write", "authenticate_principal"])
 async def test_storage_failure_propagates_typed_and_exits_the_unit_of_work(method: str) -> None:
     claims = TokenClaims(account_id=1, email="user1@example.test")
     use_cases, made = _fixture([_account(1)], FakeTokens(legacy=claims, strict=claims), error=AccountReadError())
@@ -326,6 +326,16 @@ async def test_authenticate_principal_with_a_bad_credential_never_touches_storag
 
 
 @pytest.mark.asyncio
+async def test_account_write_authentication_retains_the_matching_claims() -> None:
+    claims = TokenClaims(account_id=1, email="user1@example.test")
+    use_cases, made = _fixture([_account(1)], FakeTokens(legacy=claims, strict=InvalidCredentials()))
+
+    assert await use_cases.authenticate_account_write("tok") == claims
+    assert made[0].commits == 0
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("method", ["authenticate_account_write", "authenticate_principal"])
 @pytest.mark.parametrize(
     "rows,claim_email",
     [
@@ -336,12 +346,12 @@ async def test_authenticate_principal_with_a_bad_credential_never_touches_storag
         pytest.param([_account(2, email="user1@example.test")], "user1@example.test", id="email-belongs-to-another-id"),
     ],
 )
-async def test_authenticate_principal_requires_the_active_row_of_that_id_with_the_claimed_email(rows: list[Account], claim_email: str) -> None:
-    tokens = FakeTokens(legacy=InvalidCredentials(), strict=TokenClaims(account_id=1, email=claim_email))
-    use_cases, made = _fixture(rows, tokens)
+async def test_authentication_requires_the_active_row_of_that_id_with_the_claimed_email(method: str, rows: list[Account], claim_email: str) -> None:
+    claims = TokenClaims(account_id=1, email=claim_email)
+    use_cases, made = _fixture(rows, FakeTokens(legacy=claims, strict=claims))
 
     with pytest.raises(ActiveAccountNotFound):
-        await use_cases.authenticate_principal("tok")
+        await getattr(use_cases, method)("tok")
 
     assert made[0].commits == 0
 

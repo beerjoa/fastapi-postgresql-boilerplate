@@ -5,10 +5,7 @@ MAX_TITLE_LENGTH = 120
 
 
 class InvalidTodoTitle(ValueError):
-    """The title is empty after trimming or too long. Carries no input text."""
-
-    def __init__(self) -> None:
-        super().__init__(f"Title must be 1-{MAX_TITLE_LENGTH} characters after trimming")
+    """A title rule failed. Carries a fixed reason, not the input text."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -20,7 +17,9 @@ class TodoTitle:
     def __post_init__(self) -> None:
         trimmed = self.value.strip()
         if not 1 <= len(trimmed) <= MAX_TITLE_LENGTH:
-            raise InvalidTodoTitle()
+            raise InvalidTodoTitle(f"Title must be 1-{MAX_TITLE_LENGTH} characters after trimming")
+        if "\x00" in trimmed:
+            raise InvalidTodoTitle("Title must not contain NUL characters")
         object.__setattr__(self, "value", trimmed)
 
 

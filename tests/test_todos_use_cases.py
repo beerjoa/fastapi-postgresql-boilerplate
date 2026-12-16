@@ -114,7 +114,7 @@ async def test_create_commits_once_with_the_given_owner_the_clock_time_and_a_tri
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("title", ["", "   ", "x" * 121])
+@pytest.mark.parametrize("title", ["", "   ", "x" * 121, "invalid\x00title"])
 async def test_create_with_an_invalid_title_never_opens_storage(title: str) -> None:
     use_cases, repository, made = _fixture()
 

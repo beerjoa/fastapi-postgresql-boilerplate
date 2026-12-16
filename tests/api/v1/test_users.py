@@ -275,15 +275,22 @@ async def test_patch_password_changes_the_credentials(client, db) -> None:
     _assert_app_exception(old, 400, FAIL_VALIDATION_USER_WRONG_PASSWORD)
 
 
-async def test_patch_email_change_current_behavior_old_token_stops_matching(client, db) -> None:
-    """Characterization (not a target): the token principal is the e-mail claim, so it dies with the old e-mail."""
+async def test_email_change_invalidates_the_old_token_for_account_requests(client, db) -> None:
     a = await signup(client, USER_A)
+    headers = bearer(a["token"])
     new_email = "alice.new@example.test"
-    response = await client.patch(f"{API}/users", json={"email": new_email}, headers=bearer(a["token"]))
+    response = await client.patch(f"{API}/users", json={"email": new_email}, headers=headers)
     assert response.status_code == 200 and response.json()["data"]["email"] == new_email
-    assert fetch_user_row(db, a["id"])["email"] == new_email
-    stale = await client.get(f"{API}/auth/info", headers=bearer(a["token"]))
-    assert (stale.status_code, stale.json()) == (400, {"detail": FAIL_VALIDATION_MATCHED_USER_EMAIL})
+    before = fetch_user_row(db, a["id"])
+    assert before is not None and before["email"] == new_email
+
+    for stale in (
+        await client.get(f"{API}/auth/info", headers=headers),
+        await client.patch(f"{API}/users", json={"username": "stale_update"}, headers=headers),
+        await client.delete(f"{API}/users", headers=headers),
+    ):
+        assert (stale.status_code, stale.json()) == (400, {"detail": FAIL_VALIDATION_MATCHED_USER_EMAIL})
+    assert fetch_user_row(db, a["id"]) == before
 
 
 @pytest.mark.parametrize("field", ["username", "email"])

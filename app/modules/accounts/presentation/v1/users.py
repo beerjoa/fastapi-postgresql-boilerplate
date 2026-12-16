@@ -8,7 +8,7 @@ from fastapi.responses import JSONResponse
 from starlette.status import HTTP_200_OK, HTTP_400_BAD_REQUEST, HTTP_404_NOT_FOUND, HTTP_500_INTERNAL_SERVER_ERROR
 
 from app.core import constant
-from app.modules.accounts.application.dto import UNSET, AccountView, ListAccounts, UpdateAccount
+from app.modules.accounts.application.dto import UNSET, AccountView, ListAccounts, TokenClaims, UpdateAccount
 from app.modules.accounts.application.ports import AccountReadError, AccountWriteError, ActiveAccountNotFound
 from app.modules.accounts.application.use_cases import AccountUseCases
 from app.modules.accounts.presentation.v1.schemas import UserInUpdate, UserOutData, UserResponse
@@ -18,6 +18,7 @@ from app.utils.app_exceptions import ERROR_RESPONSES, AppExceptionCase, response
 def create_router(
     get_accounts: Callable[[Request], AccountUseCases],
     current_account: Callable[..., Awaitable[AccountView]],
+    current_account_writer: Callable[..., Awaitable[TokenClaims]],
 ) -> APIRouter:
     router = APIRouter()
 
@@ -87,7 +88,7 @@ def create_router(
     async def update_user(
         *,
         user_in: UserInUpdate,
-        account: AccountView = Depends(current_account),
+        claims: TokenClaims = Depends(current_account_writer),
         accounts: AccountUseCases = Depends(get_accounts),
     ) -> JSONResponse:
         # The target is the authenticated account only; a body ``id`` is not read. Unsent fields stay UNSET, a sent ``null`` stays None.
@@ -97,9 +98,8 @@ def create_router(
             email=user_in.email if "email" in sent else UNSET,
             password=user_in.password if "password" in sent else UNSET,
         )
-        assert account.id is not None
         try:
-            updated = await accounts.update_me(account.id, command)
+            updated = await accounts.update_me(claims, command)
         except ActiveAccountNotFound:
             raise HTTPException(status_code=HTTP_400_BAD_REQUEST, detail=constant.FAIL_VALIDATION_MATCHED_USER_EMAIL) from None
         except (AccountReadError, AccountWriteError) as error:
@@ -119,12 +119,11 @@ def create_router(
         name="user:delete-by-id",
     )
     async def delete_user(
-        account: AccountView = Depends(current_account),
+        claims: TokenClaims = Depends(current_account_writer),
         accounts: AccountUseCases = Depends(get_accounts),
     ) -> JSONResponse:
-        assert account.id is not None
         try:
-            deleted = await accounts.delete_me(account.id)
+            deleted = await accounts.delete_me(claims)
         except ActiveAccountNotFound:
             raise HTTPException(status_code=HTTP_400_BAD_REQUEST, detail=constant.FAIL_VALIDATION_MATCHED_USER_EMAIL) from None
         except (AccountReadError, AccountWriteError) as error:

@@ -74,6 +74,8 @@ $ cp .env.example .env
 $ cp .db.env.example .db.env
 ```
 
+With `APP_ENV=prod`, provide `SECRET_KEY` to both the app and Alembic processes through your deployment environment. Use a new random key with at least 32 bytes after trimming. The processes reject missing or shorter keys. After rotating the signing key, users must sign in again. Keep the new key if you roll back the application code.
+
 ### Start the local stack
 
 Build the app image, wait for PostgreSQL to become healthy, then apply the Accounts and Todos migrations before starting the app:

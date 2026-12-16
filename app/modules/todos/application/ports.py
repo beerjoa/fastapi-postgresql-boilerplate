@@ -25,12 +25,11 @@ class TodoWriteError(Exception):
 
 
 class InvalidTitle(Exception):
-    """The title broke the domain rule. Fixed reason: never carries the input."""
+    """The title broke a domain rule. Carries the fixed reason, not the input."""
 
-    reason = "Title must be 1-120 characters after trimming"
-
-    def __init__(self) -> None:
-        super().__init__(self.reason)
+    def __init__(self, reason: str) -> None:
+        self.reason = reason
+        super().__init__(reason)
 
 
 class TodoNotFound(Exception):

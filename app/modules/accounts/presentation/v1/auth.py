@@ -21,18 +21,19 @@ from app.modules.accounts.presentation.v1.schemas import UserAuthOutData, UserIn
 from app.utils.app_exceptions import ERROR_RESPONSES, AppExceptionCase, response_4xx
 
 
-def create_legacy_account_dependency(
+def create_account_dependency[Actor](
     get_accounts: Callable[[Request], AccountUseCases],
     get_token: Callable[..., str],
-) -> Callable[..., Awaitable[AccountView]]:
-    """Dependency for routes that authenticate like legacy ``GET /auth/info``; the one place that maps auth errors to HTTP."""
+    resolve_actor: Callable[[AccountUseCases, str], Awaitable[Actor]],
+) -> Callable[..., Awaitable[Actor]]:
+    """Apply the same v1 HTTP error mapping to the read and write authentication policies."""
 
     async def current_account(
         token: str = Depends(get_token),
         accounts: AccountUseCases = Depends(get_accounts),
-    ) -> AccountView:
+    ) -> Actor:
         try:
-            return await accounts.resolve_legacy_account(token)
+            return await resolve_actor(accounts, token)
         except InvalidCredentials:
             raise HTTPException(status_code=HTTP_403_FORBIDDEN, detail=constant.FAIL_AUTH_VALIDATION_CREDENTIAL) from None
         except ActiveAccountNotFound:

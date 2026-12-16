@@ -1,6 +1,6 @@
 from collections.abc import Callable
 
-from app.modules.accounts.application.dto import UNSET, AccountView, AuthResult, ListAccounts, SignIn, SignUp, Unset, UpdateAccount
+from app.modules.accounts.application.dto import UNSET, AccountView, AuthResult, ListAccounts, SignIn, SignUp, TokenClaims, Unset, UpdateAccount
 from app.modules.accounts.application.ports import (
     AccountUnitOfWork,
     ActiveAccountNotFound,
@@ -27,6 +27,12 @@ def _view(a: Account) -> AccountView:
 def _changed(requested: str | None | Unset, stored: str) -> str | None | Unset:
     """``UNSET`` when nothing needs writing. An explicit ``None`` never equals a stored value, so it still reaches the database."""
     return UNSET if requested is UNSET or requested == stored else requested
+
+
+def _require_matching_email(account: Account | None, email: str) -> Account:
+    if account is None or account.email != email:
+        raise ActiveAccountNotFound()
+    return account
 
 
 class AccountUseCases:
@@ -61,28 +67,25 @@ class AccountUseCases:
             await uow.commit()
         return result
 
-    async def update_me(self, actor_id: int, command: UpdateAccount) -> AccountView:
+    async def update_me(self, claims: TokenClaims, command: UpdateAccount) -> AccountView:
         """One unit of work and one commit on the actor's own active row, locked first. Like legacy, a request that changes nothing still commits but issues no UPDATE, so the DB trigger leaves ``updated_at`` alone."""
         password = command.password
         credential = self._passwords.hash(password) if isinstance(password, str) and password else None  # before the session opens
         async with self._unit_of_work() as uow:
-            current = await uow.accounts.lock_active_by_id(actor_id)
-            if current is None:
-                raise ActiveAccountNotFound()
+            current = _require_matching_email(await uow.accounts.lock_active_by_id(claims.account_id), claims.email)
             username = _changed(command.username, current.username)
             email = _changed(command.email, current.email)
             if username is UNSET and email is UNSET and credential is None:
                 result = _view(current)
             else:
-                result = _view(await uow.accounts.update(actor_id, username=username, email=email, credential=credential))
+                result = _view(await uow.accounts.update(claims.account_id, username=username, email=email, credential=credential))
             await uow.commit()
         return result
 
-    async def delete_me(self, actor_id: int) -> AccountView:
+    async def delete_me(self, claims: TokenClaims) -> AccountView:
         async with self._unit_of_work() as uow:
-            if await uow.accounts.lock_active_by_id(actor_id) is None:
-                raise ActiveAccountNotFound()
-            result = _view(await uow.accounts.deactivate(actor_id))
+            _require_matching_email(await uow.accounts.lock_active_by_id(claims.account_id), claims.email)
+            result = _view(await uow.accounts.deactivate(claims.account_id))
             await uow.commit()
         return result
 
@@ -104,6 +107,12 @@ class AccountUseCases:
             if account is None:
                 raise ActiveAccountNotFound()
         return _view(account)
+
+    async def authenticate_account_write(self, token: str) -> TokenClaims:
+        claims = self._tokens.decode_legacy(token)
+        async with self._unit_of_work() as uow:
+            _require_matching_email(await uow.accounts.find_active_by_id(claims.account_id), claims.email)
+        return claims
 
     async def authenticate_principal(self, token: str) -> AuthenticatedPrincipal:
         """Strict contract for future consumers: the active row of the claimed id must still carry the claimed e-mail."""

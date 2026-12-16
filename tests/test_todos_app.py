@@ -1,4 +1,5 @@
 import asyncio
+import logging
 from datetime import datetime, timedelta
 
 import pytest
@@ -30,9 +31,14 @@ async def test_mounted_todos_use_the_authenticated_owner_and_survive_account_del
     bob = await signup(client, USER_B)
     alice_headers, bob_headers = bearer(alice["token"], "Bearer"), bearer(bob["token"])
     assert (await client.get(TODOS, headers=bob_headers)).json()["data"] == []
-    for endpoint, payload in ((TODOS, {"title": "   "}), (TODOS, {"title": "x" * 121})):
-        invalid = await client.post(endpoint, headers=alice_headers, json=payload)
-        assert invalid.status_code == 422 and set(invalid.json()) == {"detail"}
+    for title, reason in (
+        ("   ", "Title must be 1-120 characters after trimming"),
+        ("x" * 121, "Title must be 1-120 characters after trimming"),
+        ("private\x00title", "Title must not contain NUL characters"),
+    ):
+        invalid = await client.post(TODOS, headers=alice_headers, json={"title": title})
+        assert invalid.status_code == 422
+        assert invalid.json() == {"detail": [{"type": "value_error", "loc": ["body", "title"], "msg": reason}]}
     assert (await client.get(TODOS, headers=alice_headers, params={"limit": 0})).status_code == 422
     assert (await client.post(f"{TODOS}/0/complete", headers=alice_headers)).status_code == 422
     assert (await client.get(TODOS, headers=alice_headers)).json()["data"] == []
@@ -60,6 +66,24 @@ async def test_mounted_todos_use_the_authenticated_owner_and_survive_account_del
     with db.connect() as conn:
         rows = conn.execute(text("SELECT owner_id, title, completed_at FROM todos ORDER BY id")).all()
     assert rows == [(alice["id"], "keep this", None), (alice["id"], "another todo", None)]
+
+
+@pytest.mark.asyncio
+async def test_todo_title_is_not_logged_when_engine_sql_logging_is_enabled(client, caplog) -> None:
+    actor = await signup(client, USER_A)
+    headers = bearer(actor["token"])
+    title = "synthetic-title-for-sql-log-check"
+    with caplog.at_level(logging.INFO, logger="sqlalchemy.engine"):
+        created = await client.post(TODOS, headers=headers, json={"title": title})
+        listed = await client.get(TODOS, headers=headers)
+    assert created.status_code == 201
+    assert listed.status_code == 200
+    assert listed.json()["data"] == [created.json()["data"]]
+    assert created.json()["data"]["title"] == title
+    sql_logs = [record.getMessage() for record in caplog.records if record.name.startswith("sqlalchemy.engine.")]
+    assert any("INSERT INTO todos" in message for message in sql_logs)
+    assert any("SELECT" in message and "FROM todos" in message for message in sql_logs)
+    assert all(title not in message for message in sql_logs)
 
 
 @pytest.mark.asyncio

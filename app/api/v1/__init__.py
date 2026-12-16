@@ -5,7 +5,7 @@ from starlette.status import HTTP_401_UNAUTHORIZED, HTTP_500_INTERNAL_SERVER_ERR
 
 from app.modules.accounts.application.ports import AccountReadError, ActiveAccountNotFound, InvalidCredentials
 from app.modules.accounts.application.use_cases import AccountUseCases
-from app.modules.accounts.presentation.v1.auth import create_legacy_account_dependency
+from app.modules.accounts.presentation.v1.auth import create_account_dependency
 from app.modules.accounts.presentation.v1.auth import create_router as create_auth_router
 from app.modules.accounts.presentation.v1.auth_header import get_auth_token_from_header
 from app.modules.accounts.presentation.v1.users import create_router as create_users_router
@@ -38,8 +38,9 @@ async def _current_todo_owner_id(
     raise HTTPException(status_code=HTTP_401_UNAUTHORIZED, detail=InvalidCredentials.reason, headers={"WWW-Authenticate": "Bearer"})
 
 
-_current_account = create_legacy_account_dependency(_get_account_use_cases, get_auth_token_from_header)
+_current_account = create_account_dependency(_get_account_use_cases, get_auth_token_from_header, lambda accounts, token: accounts.resolve_legacy_account(token))
+_current_account_writer = create_account_dependency(_get_account_use_cases, get_auth_token_from_header, lambda accounts, token: accounts.authenticate_account_write(token))
 api_router = APIRouter()
 api_router.include_router(create_auth_router(_get_account_use_cases, _current_account), prefix="/auth", tags=["auth"])
-api_router.include_router(create_users_router(_get_account_use_cases, _current_account), prefix="/users", tags=["users"])
+api_router.include_router(create_users_router(_get_account_use_cases, _current_account, _current_account_writer), prefix="/users", tags=["users"])
 api_router.include_router(create_todos_router(_get_todo_use_cases, _current_todo_owner_id), prefix="/todos", tags=["todos"])

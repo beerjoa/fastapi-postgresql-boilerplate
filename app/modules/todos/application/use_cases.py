@@ -21,8 +21,8 @@ class TodoUseCases:
     async def create(self, owner_id: int, command: CreateTodo) -> TodoView:
         try:
             title = TodoTitle(command.title)
-        except InvalidTodoTitle:
-            raise InvalidTitle() from None
+        except InvalidTodoTitle as error:
+            raise InvalidTitle(str(error)) from None
         todo = Todo(id=None, owner_id=owner_id, title=title, created_at=self._clock())
         async with self._unit_of_work() as uow:
             result = _view(await uow.todos.add(todo))
