@@ -229,6 +229,7 @@ cython_debug/
 docker-compose.yml
 .backup
 .fleet
+/docs/superpowers/
 
 .env.*
 !.env.example
