@@ -4,7 +4,6 @@ from pathlib import Path
 
 from asgi_correlation_id import CorrelationIdMiddleware
 from fastapi import FastAPI
-from fastapi.exceptions import HTTPException, RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.openapi.docs import (
     get_redoc_html,
@@ -13,16 +12,11 @@ from fastapi.openapi.docs import (
 )
 from starlette.staticfiles import StaticFiles
 
+from app.api.errors import register_error_handlers
 from app.api.v1.router import create_api_router
 from app.core.config import get_app_settings
 from app.core.events import app_lifespan
 from app.core.settings.app import AppSettings
-from app.utils import (
-    AppExceptionCase,
-    app_exception_handler,
-    http_exception_handler,
-    request_validation_exception_handler,
-)
 
 
 def create_app(settings: AppSettings | None = None) -> FastAPI:
@@ -62,7 +56,5 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
             redoc_js_url=f"{settings.openapi_prefix}/static/redoc.standalone.js",
         )
 
-    app.add_exception_handler(HTTPException, http_exception_handler)
-    app.add_exception_handler(RequestValidationError, request_validation_exception_handler)
-    app.add_exception_handler(AppExceptionCase, app_exception_handler)
+    register_error_handlers(app)
     return app

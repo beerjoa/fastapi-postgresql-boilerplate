@@ -1,7 +1,6 @@
 """TODO-01: HTTP mapping of the unmounted ``todos`` router.
 
-The router is mounted on an isolated mini app with stock FastAPI handlers, fake ports and a fake owner resolver. ``app.main`` and the real
-authentication are not involved (TODO-03). The real app's HTTPException handler is not exercised here.
+The router is mounted on an isolated app with the shared HTTP error handlers, fake ports and a fake owner resolver.
 """
 
 from __future__ import annotations
@@ -15,6 +14,7 @@ import pytest_asyncio
 from fastapi import FastAPI, HTTPException, Request
 from httpx import ASGITransport, AsyncClient
 
+from app.api.errors import register_error_handlers
 from app.modules.todos.application.ports import TodoReadError, TodoWriteError
 from app.modules.todos.application.use_cases import TodoUseCases
 from app.modules.todos.domain.model import Todo, TodoTitle
@@ -99,6 +99,7 @@ class Harness:
             raise HTTPException(status_code=401, detail="Not authenticated", headers={"WWW-Authenticate": "Bearer"})
 
         self.app = FastAPI()
+        register_error_handlers(self.app)
         self.app.include_router(create_router(get_todos, current_owner_id), prefix=PREFIX)
 
 

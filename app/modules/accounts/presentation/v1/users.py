@@ -5,14 +5,15 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import HTTPException
 from fastapi.responses import JSONResponse
-from starlette.status import HTTP_200_OK, HTTP_400_BAD_REQUEST, HTTP_404_NOT_FOUND, HTTP_500_INTERNAL_SERVER_ERROR
+from starlette.status import HTTP_200_OK, HTTP_400_BAD_REQUEST, HTTP_404_NOT_FOUND
 
 from app.core import constant
 from app.modules.accounts.application.dto import UNSET, AccountView, ListAccounts, TokenClaims, UpdateAccount
 from app.modules.accounts.application.ports import AccountReadError, AccountWriteError, ActiveAccountNotFound
 from app.modules.accounts.application.use_cases import AccountUseCases
+from app.modules.accounts.presentation.v1.errors import storage_error_response
 from app.modules.accounts.presentation.v1.schemas import UserInUpdate, UserOutData, UserResponse
-from app.utils.app_exceptions import ERROR_RESPONSES, AppExceptionCase, response_4xx
+from app.utils.app_exceptions import ERROR_RESPONSES, response_4xx
 
 
 def create_router(
@@ -38,10 +39,7 @@ def create_router(
         try:
             users = await accounts.list_accounts(ListAccounts(skip=cast(int, skip), limit=cast(int, limit)))
         except AccountReadError as error:
-            raise AppExceptionCase(
-                status_code=HTTP_500_INTERNAL_SERVER_ERROR,
-                context={"reason": error.reason, "code": error.code},
-            ) from None
+            raise storage_error_response(error) from None
 
         if not users:
             raise response_4xx(
@@ -65,10 +63,7 @@ def create_router(
         try:
             account = await accounts.get_account_by_id(user_id)
         except AccountReadError as error:
-            raise AppExceptionCase(
-                status_code=HTTP_500_INTERNAL_SERVER_ERROR,
-                context={"reason": error.reason, "code": error.code},
-            ) from None
+            raise storage_error_response(error) from None
         if account is None:
             raise response_4xx(
                 status_code=HTTP_404_NOT_FOUND,
@@ -103,10 +98,7 @@ def create_router(
         except ActiveAccountNotFound:
             raise HTTPException(status_code=HTTP_400_BAD_REQUEST, detail=constant.FAIL_VALIDATION_MATCHED_USER_EMAIL) from None
         except (AccountReadError, AccountWriteError) as error:
-            raise AppExceptionCase(
-                status_code=HTTP_500_INTERNAL_SERVER_ERROR,
-                context={"reason": error.reason, "code": error.code},
-            ) from None
+            raise storage_error_response(error) from None
         return JSONResponse(
             content={"message": constant.SUCCESS_UPDATE_USER, "data": jsonable_encoder(UserOutData.model_validate(updated))},
         )
@@ -127,10 +119,7 @@ def create_router(
         except ActiveAccountNotFound:
             raise HTTPException(status_code=HTTP_400_BAD_REQUEST, detail=constant.FAIL_VALIDATION_MATCHED_USER_EMAIL) from None
         except (AccountReadError, AccountWriteError) as error:
-            raise AppExceptionCase(
-                status_code=HTTP_500_INTERNAL_SERVER_ERROR,
-                context={"reason": error.reason, "code": error.code},
-            ) from None
+            raise storage_error_response(error) from None
         return JSONResponse(
             content={"message": constant.SUCCESS_DELETE_USER, "data": jsonable_encoder(UserOutData.model_validate(deleted).model_dump())},
         )
