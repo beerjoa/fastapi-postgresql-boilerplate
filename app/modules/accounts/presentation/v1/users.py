@@ -13,6 +13,7 @@ from app.modules.accounts.application.ports import AccountReadError, AccountWrit
 from app.modules.accounts.application.use_cases import AccountUseCases
 from app.modules.accounts.presentation.v1.errors import storage_error_response
 from app.modules.accounts.presentation.v1.schemas import UserInUpdate, UserOutData, UserResponse
+from app.schemas.message import Success
 from app.utils.app_exceptions import ERROR_RESPONSES, response_4xx
 
 
@@ -47,9 +48,8 @@ def create_router(
                 context={"reason": "There are no user lists matched filter."},
             )
 
-        return JSONResponse(
-            content={"message": "Filtered users.", "data": jsonable_encoder([UserOutData.model_validate(user) for user in users])},
-        )
+        response = Success[list[UserOutData]](message="Filtered users.", data=[UserOutData.model_validate(user) for user in users])
+        return JSONResponse(content=jsonable_encoder(response))
 
     @router.get(
         "/{user_id}",
@@ -69,9 +69,8 @@ def create_router(
                 status_code=HTTP_404_NOT_FOUND,
                 context={"reason": constant.FAIL_VALIDATION_MATCHED_USER_ID},
             )
-        return JSONResponse(
-            content={"message": constant.SUCCESS_MATCHED_USER_ID, "data": jsonable_encoder(UserOutData.model_validate(account))},
-        )
+        response = Success[UserOutData](message=constant.SUCCESS_MATCHED_USER_ID, data=UserOutData.model_validate(account))
+        return JSONResponse(content=jsonable_encoder(response))
 
     @router.patch(
         "",
@@ -99,9 +98,8 @@ def create_router(
             raise HTTPException(status_code=HTTP_400_BAD_REQUEST, detail=constant.FAIL_VALIDATION_MATCHED_USER_EMAIL) from None
         except (AccountReadError, AccountWriteError) as error:
             raise storage_error_response(error) from None
-        return JSONResponse(
-            content={"message": constant.SUCCESS_UPDATE_USER, "data": jsonable_encoder(UserOutData.model_validate(updated))},
-        )
+        response = Success[UserOutData](message=constant.SUCCESS_UPDATE_USER, data=UserOutData.model_validate(updated))
+        return JSONResponse(content=jsonable_encoder(response))
 
     @router.delete(
         "",
@@ -120,8 +118,8 @@ def create_router(
             raise HTTPException(status_code=HTTP_400_BAD_REQUEST, detail=constant.FAIL_VALIDATION_MATCHED_USER_EMAIL) from None
         except (AccountReadError, AccountWriteError) as error:
             raise storage_error_response(error) from None
-        return JSONResponse(
-            content={"message": constant.SUCCESS_DELETE_USER, "data": jsonable_encoder(UserOutData.model_validate(deleted).model_dump())},
-        )
+        response = Success[UserOutData](message=constant.SUCCESS_DELETE_USER, data=UserOutData.model_validate(deleted))
+        # Keep the legacy DELETE timestamps (ISO format with a UTC offset, not Z).
+        return JSONResponse(content=jsonable_encoder(response.model_dump()))
 
     return router

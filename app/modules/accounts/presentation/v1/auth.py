@@ -19,6 +19,7 @@ from app.modules.accounts.application.ports import (
 from app.modules.accounts.application.use_cases import AccountUseCases
 from app.modules.accounts.presentation.v1.errors import storage_error_response
 from app.modules.accounts.presentation.v1.schemas import UserAuthOutData, UserInCreate, UserInSignIn, UserOutData, UserResponse, UserTokenData
+from app.schemas.message import Success
 from app.utils.app_exceptions import ERROR_RESPONSES, response_4xx
 
 
@@ -65,9 +66,8 @@ def create_router(
         """
         Create new users.
         """
-        return JSONResponse(
-            content={"message": constant.SUCCESS_MATCHED_USER_TOKEN, "data": jsonable_encoder(UserOutData.model_validate(account))},
-        )
+        response = Success[UserOutData](message=constant.SUCCESS_MATCHED_USER_TOKEN, data=UserOutData.model_validate(account))
+        return JSONResponse(content=jsonable_encoder(response))
 
     @router.post(
         path="/signin",
@@ -91,7 +91,8 @@ def create_router(
 
         data = UserAuthOutData.model_validate(result.account)
         data.token = UserTokenData(access_token=result.access_token, token_type="bearer")
-        return JSONResponse(content={"message": constant.SUCCESS_SIGN_IN, "data": jsonable_encoder(data)})
+        response = Success[UserAuthOutData](message=constant.SUCCESS_SIGN_IN, data=data)
+        return JSONResponse(content=jsonable_encoder(response))
 
     @router.post(
         path="/signup",
@@ -113,9 +114,7 @@ def create_router(
 
         data = UserAuthOutData.model_validate(result.account)
         data.token = UserTokenData(access_token=result.access_token, token_type="bearer")
-        return JSONResponse(
-            status_code=HTTP_201_CREATED,
-            content={"message": constant.SUCCESS_SIGN_UP, "data": jsonable_encoder(data)},
-        )
+        response = Success[UserAuthOutData](message=constant.SUCCESS_SIGN_UP, data=data)
+        return JSONResponse(status_code=HTTP_201_CREATED, content=jsonable_encoder(response))
 
     return router
