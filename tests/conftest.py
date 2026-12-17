@@ -23,7 +23,7 @@ import pytest_asyncio
 from asgi_lifespan import LifespanManager
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
-from sqlalchemy.engine import Engine, make_url
+from sqlalchemy.engine import Engine
 
 from tests.db_target import Target, provision, reset, validate_target
 
@@ -53,27 +53,6 @@ def test_db(target: Target) -> Iterator[Engine]:
             os.environ.pop("DB_URL", None)
 
 
-@pytest.fixture(scope="session")
-def _app_logs_in_tmp(test_db: Engine, tmp_path_factory) -> Iterator[None]:
-    """Keep integration logs in a temporary directory, not in project logs/."""
-    from app.utils.custom_logging import CustomizeLogger
-
-    log_dir = str(tmp_path_factory.mktemp("app-logs"))
-    original = CustomizeLogger.load_logging_config.__func__
-
-    def load_with_tmp_path(cls, config_path):
-        config = original(cls, config_path)
-        config["logger"]["path"] = log_dir
-        return config
-
-    monkeypatch = pytest.MonkeyPatch()
-    monkeypatch.setattr(CustomizeLogger, "load_logging_config", classmethod(load_with_tmp_path))
-    try:
-        yield
-    finally:
-        monkeypatch.undo()
-
-
 @pytest.fixture
 def db(test_db: Engine) -> Engine:
     reset(test_db)
@@ -81,22 +60,13 @@ def db(test_db: Engine) -> Engine:
 
 
 @pytest.fixture
-def app(db: Engine, target: Target, _app_logs_in_tmp: None) -> FastAPI:
-    from loguru import logger
+def app(db: Engine, target: Target) -> FastAPI:
+    from pydantic import PostgresDsn
 
-    from app.core import settings
-    from app.main import create_app  # first import must happen after the guard and logger redirect
+    from app.bootstrap import create_app
+    from app.core.settings.test import TestAppSettings
 
-    # The settings must point at the validated target, not at a default.
-    configured = make_url(str(settings.db_url))
-    assert (configured.host, configured.port, configured.database) == (
-        make_url(target.async_url).host,
-        target.port,
-        target.name,
-    ), "app settings do not point at the approved test database"
-    application = create_app()
-    logger.remove()  # no sinks: request/DB logs can carry synthetic hashes and tokens
-    return application
+    return create_app(settings=TestAppSettings(db_url=PostgresDsn(target.async_url)))
 
 
 @pytest_asyncio.fixture

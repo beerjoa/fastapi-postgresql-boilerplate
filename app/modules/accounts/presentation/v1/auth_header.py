@@ -3,16 +3,14 @@
 Only the header is parsed here: no token is verified and no database or ORM type is imported.
 """
 
-from fastapi import Depends, Request, Security
+from collections.abc import Callable
+
+from fastapi import Request, Security
 from fastapi.exceptions import HTTPException
 from fastapi.security import APIKeyHeader
 from starlette.status import HTTP_403_FORBIDDEN
 
-from app.core import constant, settings
-from app.core.config import get_app_settings
-from app.core.settings.app import AppSettings
-
-AUTH_HEADER_KEY = settings.auth_header_key
+from app.core import constant
 
 
 class RWAPIKeyHeader(APIKeyHeader):
@@ -26,22 +24,14 @@ class RWAPIKeyHeader(APIKeyHeader):
             )
 
 
-def get_auth_token_from_header(
-    api_key: str = Security(RWAPIKeyHeader(name=AUTH_HEADER_KEY)),
-    settings: AppSettings = Depends(get_app_settings),
-) -> str:
-    try:
-        token_prefix, token = api_key.split(" ")
-    except ValueError:
-        raise HTTPException(
-            status_code=HTTP_403_FORBIDDEN,
-            detail=constant.FAIL_AUTH_INVALID_TOKEN_PREFIX,
-        )
+def create_auth_token_dependency(header_name: str, expected_prefix: str) -> Callable[..., str]:
+    def get_auth_token_from_header(api_key: str = Security(RWAPIKeyHeader(name=header_name))) -> str:
+        parts = api_key.split(" ")
+        if len(parts) != 2 or parts[0] != expected_prefix:
+            raise HTTPException(
+                status_code=HTTP_403_FORBIDDEN,
+                detail=constant.FAIL_AUTH_INVALID_TOKEN_PREFIX,
+            )
+        return parts[1]
 
-    if token_prefix != settings.jwt_token_prefix:
-        raise HTTPException(
-            status_code=HTTP_403_FORBIDDEN,
-            detail=constant.FAIL_AUTH_INVALID_TOKEN_PREFIX,
-        )
-
-    return token
+    return get_auth_token_from_header
