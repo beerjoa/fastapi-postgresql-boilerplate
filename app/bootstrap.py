@@ -1,4 +1,5 @@
 from copy import deepcopy
+from functools import partial
 from pathlib import Path
 
 from asgi_correlation_id import CorrelationIdMiddleware
@@ -14,7 +15,7 @@ from starlette.staticfiles import StaticFiles
 
 from app.api.v1.router import create_api_router
 from app.core.config import get_app_settings
-from app.core.events import create_start_app_handler, create_stop_app_handler
+from app.core.events import app_lifespan
 from app.core.settings.app import AppSettings
 from app.utils import (
     AppExceptionCase,
@@ -26,7 +27,7 @@ from app.utils import (
 
 def create_app(settings: AppSettings | None = None) -> FastAPI:
     settings = deepcopy(get_app_settings() if settings is None else settings)
-    app = FastAPI(**settings.fastapi_kwargs)
+    app = FastAPI(lifespan=partial(app_lifespan, settings=settings), **settings.fastapi_kwargs)
 
     app.add_middleware(
         CORSMiddleware,
@@ -64,6 +65,4 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
     app.add_exception_handler(HTTPException, http_exception_handler)
     app.add_exception_handler(RequestValidationError, request_validation_exception_handler)
     app.add_exception_handler(AppExceptionCase, app_exception_handler)
-    app.add_event_handler("startup", create_start_app_handler(app, settings))
-    app.add_event_handler("shutdown", create_stop_app_handler(app))
     return app

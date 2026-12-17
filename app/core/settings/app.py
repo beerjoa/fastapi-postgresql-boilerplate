@@ -1,6 +1,6 @@
 from typing import Any
 
-from pydantic import ConfigDict, SecretStr
+from pydantic import ConfigDict, PostgresDsn, SecretStr
 
 from app.core.settings.base import BaseAppSettings
 
@@ -21,6 +21,7 @@ class AppSettings(BaseAppSettings):
 
     # back-end app settings
     api_v1_prefix: str = "/api/v1"
+    db_url: PostgresDsn
     secret_key: SecretStr
     jwt_token_prefix: str = "bearer"
     auth_header_key: str = "Authorization"

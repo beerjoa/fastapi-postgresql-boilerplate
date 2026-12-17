@@ -1,23 +1,22 @@
-from collections.abc import Callable
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app.composition import build_account_use_cases, build_todo_use_cases
 from app.core.settings.app import AppSettings
-from app.database.events import close_db_connection, connect_to_db
+from app.database.events import create_engine
 
 
-def create_start_app_handler(app: FastAPI, settings: AppSettings) -> Callable:
-    async def start_app() -> None:
-        await connect_to_db(app, settings)
-        app.state.account_use_cases = build_account_use_cases(app.state.pool, str(settings.secret_key.get_secret_value()))
-        app.state.todo_use_cases = build_todo_use_cases(app.state.pool)
-
-    return start_app
-
-
-def create_stop_app_handler(app):
-    async def stop_app():
-        await close_db_connection(app)
-
-    return stop_app
+@asynccontextmanager
+async def app_lifespan(app: FastAPI, *, settings: AppSettings) -> AsyncGenerator[None]:
+    engine = create_engine(settings)
+    try:
+        session_factory = async_sessionmaker(engine, expire_on_commit=False, autoflush=True)
+        app.state.account_use_cases = build_account_use_cases(session_factory, settings.secret_key.get_secret_value())
+        app.state.todo_use_cases = build_todo_use_cases(session_factory)
+        app.state.engine = engine
+        yield
+    finally:
+        await engine.dispose()

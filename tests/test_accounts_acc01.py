@@ -17,12 +17,15 @@ from dataclasses import FrozenInstanceError, dataclass, field, fields
 from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import pytest
 import pytest_asyncio
+from asgi_lifespan import LifespanManager
 from fastapi import FastAPI
 from sqlalchemy import event, text
 
+from app.core import events
 from app.modules.accounts.application.dto import AccountView, ListAccounts
 from app.modules.accounts.application.ports import AccountReadError
 from app.modules.accounts.application.use_cases import AccountUseCases
@@ -157,38 +160,27 @@ class Probe:
 
 
 @pytest_asyncio.fixture
-async def probe(db, target) -> AsyncGenerator[Probe]:
-    """Session factory built by the app's own ``connect_to_db`` (same engine/sessionmaker settings as the legacy pool)."""
-    import logging
+async def probe(app: FastAPI) -> AsyncGenerator[Probe]:
+    """Instrument the session factory wired into the Accounts use cases."""
+    with patch.object(events, "build_account_use_cases", wraps=events.build_account_use_cases) as assemble:
+        async with LifespanManager(app):
+            session_factory, _ = assemble.call_args.args
+            engine = app.state.engine
+            result = Probe(engine)
 
-    from app.database.events import connect_to_db
+            def counting_factory():
+                session = session_factory()
+                result.sessions.append(session)
+                return session
 
-    application = FastAPI()
-    await connect_to_db(application, SimpleNamespace(db_url=target.async_url))  # echo=True is switched off below
-    pool_factory = application.state.pool
-    engine = pool_factory.kw["bind"]
-    engine.sync_engine.echo = False
-    sql_logger = logging.getLogger("sqlalchemy.engine")
-    old_level = sql_logger.level
-    sql_logger.setLevel(logging.WARNING)
-
-    result = Probe(engine)
-
-    def counting_factory():
-        session = pool_factory()
-        result.sessions.append(session)
-        return session
-
-    result.factory = counting_factory  # type: ignore[attr-defined]
-    event.listen(engine.sync_engine, "commit", lambda conn: setattr(result, "commits", result.commits + 1))
-    event.listen(engine.sync_engine, "before_cursor_execute", lambda conn, cur, stmt, *a: result.statements.append(stmt))
-    try:
-        yield result
-    finally:
-        for session in result.sessions:  # a leaking adapter must fail its own test, not block the next reset
-            await session.close()
-        sql_logger.setLevel(old_level)
-        await engine.dispose()
+            result.factory = counting_factory  # type: ignore[attr-defined]
+            event.listen(engine.sync_engine, "commit", lambda conn: setattr(result, "commits", result.commits + 1))
+            event.listen(engine.sync_engine, "before_cursor_execute", lambda conn, cur, stmt, *a: result.statements.append(stmt))
+            try:
+                yield result
+            finally:
+                for session in result.sessions:  # a leaking adapter must fail its own test, not block the next reset
+                    await session.close()
 
 
 def _seed(engine) -> None:

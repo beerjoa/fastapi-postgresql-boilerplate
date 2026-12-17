@@ -14,7 +14,6 @@ afterwards.
 
 from __future__ import annotations
 
-import logging
 import os
 from collections.abc import AsyncGenerator, Iterator
 
@@ -72,11 +71,7 @@ def app(db: Engine, target: Target) -> FastAPI:
 @pytest_asyncio.fixture
 async def initialized_app(app: FastAPI) -> AsyncGenerator[FastAPI]:
     async with LifespanManager(app):
-        engine = app.state.pool.kw["bind"]  # engine created by the real startup handler
-        engine.sync_engine.echo = False  # startup uses echo=True, which would print SQL parameters
-        logging.getLogger("sqlalchemy.engine").setLevel(logging.WARNING)
         yield app
-    await engine.dispose()  # the app's shutdown handler does not dispose the pool
 
 
 @pytest_asyncio.fixture
