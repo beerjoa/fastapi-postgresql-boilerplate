@@ -32,7 +32,7 @@ async def test_delete_uses_database_clock_and_rolls_back_on_commit_failure(clien
     response = await client.delete(USERS, headers=bearer(actor["token"]))
 
     assert commits == 1
-    assert initialized_app.state.pool.kw["bind"].pool.checkedout() == 0
+    assert initialized_app.state.engine.pool.checkedout() == 0
     stored = fetch_user_row(db, actor["id"])
     assert stored is not None
     if fail_commit:

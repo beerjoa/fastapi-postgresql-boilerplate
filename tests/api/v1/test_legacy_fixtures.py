@@ -36,7 +36,7 @@ async def test_legacy_hash_signs_in_and_legacy_token_authenticates(client, db, i
     from app.modules.accounts.infrastructure import security
 
     _insert_legacy_row(db)
-    app_engine = initialized_app.state.pool.kw["bind"].sync_engine
+    app_engine = initialized_app.state.engine.sync_engine
     commits = 0
     checked_out_during_verify: list[int] = []
     verify = security.verify_password

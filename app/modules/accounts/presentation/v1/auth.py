@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import HTTPException
 from fastapi.responses import JSONResponse
-from starlette.status import HTTP_200_OK, HTTP_201_CREATED, HTTP_400_BAD_REQUEST, HTTP_403_FORBIDDEN, HTTP_500_INTERNAL_SERVER_ERROR
+from starlette.status import HTTP_200_OK, HTTP_201_CREATED, HTTP_400_BAD_REQUEST, HTTP_403_FORBIDDEN
 
 from app.core import constant
 from app.modules.accounts.application.dto import AccountView, SignIn, SignUp
@@ -17,8 +17,10 @@ from app.modules.accounts.application.ports import (
     InvalidPassword,
 )
 from app.modules.accounts.application.use_cases import AccountUseCases
+from app.modules.accounts.presentation.v1.errors import storage_error_response
 from app.modules.accounts.presentation.v1.schemas import UserAuthOutData, UserInCreate, UserInSignIn, UserOutData, UserResponse, UserTokenData
-from app.utils.app_exceptions import ERROR_RESPONSES, AppExceptionCase, response_4xx
+from app.schemas.message import Success
+from app.utils.app_exceptions import ERROR_RESPONSES, response_4xx
 
 
 def create_account_dependency[Actor](
@@ -39,10 +41,7 @@ def create_account_dependency[Actor](
         except ActiveAccountNotFound:
             raise HTTPException(status_code=HTTP_400_BAD_REQUEST, detail=constant.FAIL_VALIDATION_MATCHED_USER_EMAIL) from None
         except AccountReadError as error:
-            raise AppExceptionCase(
-                status_code=HTTP_500_INTERNAL_SERVER_ERROR,
-                context={"reason": error.reason, "code": error.code},
-            ) from None
+            raise storage_error_response(error) from None
 
     return current_account
 
@@ -67,9 +66,8 @@ def create_router(
         """
         Create new users.
         """
-        return JSONResponse(
-            content={"message": constant.SUCCESS_MATCHED_USER_TOKEN, "data": jsonable_encoder(UserOutData.model_validate(account))},
-        )
+        response = Success[UserOutData](message=constant.SUCCESS_MATCHED_USER_TOKEN, data=UserOutData.model_validate(account))
+        return JSONResponse(content=jsonable_encoder(response))
 
     @router.post(
         path="/signin",
@@ -89,14 +87,12 @@ def create_router(
         except InvalidPassword:
             raise response_4xx(status_code=HTTP_400_BAD_REQUEST, context={"reason": constant.FAIL_VALIDATION_USER_WRONG_PASSWORD}) from None
         except AccountReadError as error:
-            raise AppExceptionCase(
-                status_code=HTTP_500_INTERNAL_SERVER_ERROR,
-                context={"reason": error.reason, "code": error.code},
-            ) from None
+            raise storage_error_response(error) from None
 
         data = UserAuthOutData.model_validate(result.account)
         data.token = UserTokenData(access_token=result.access_token, token_type="bearer")
-        return JSONResponse(content={"message": constant.SUCCESS_SIGN_IN, "data": jsonable_encoder(data)})
+        response = Success[UserAuthOutData](message=constant.SUCCESS_SIGN_IN, data=data)
+        return JSONResponse(content=jsonable_encoder(response))
 
     @router.post(
         path="/signup",
@@ -114,16 +110,11 @@ def create_router(
         except DuplicateAccount:
             raise response_4xx(status_code=HTTP_400_BAD_REQUEST, context={"reason": constant.FAIL_VALIDATION_USER_DUPLICATED}) from None
         except (AccountReadError, AccountWriteError) as error:
-            raise AppExceptionCase(
-                status_code=HTTP_500_INTERNAL_SERVER_ERROR,
-                context={"reason": error.reason, "code": error.code},
-            ) from None
+            raise storage_error_response(error) from None
 
         data = UserAuthOutData.model_validate(result.account)
         data.token = UserTokenData(access_token=result.access_token, token_type="bearer")
-        return JSONResponse(
-            status_code=HTTP_201_CREATED,
-            content={"message": constant.SUCCESS_SIGN_UP, "data": jsonable_encoder(data)},
-        )
+        response = Success[UserAuthOutData](message=constant.SUCCESS_SIGN_UP, data=data)
+        return JSONResponse(status_code=HTTP_201_CREATED, content=jsonable_encoder(response))
 
     return router

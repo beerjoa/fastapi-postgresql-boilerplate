@@ -12,7 +12,7 @@ from app.modules.todos.infrastructure.persistence import SqlAlchemyTodoUnitOfWor
 
 
 def build_account_use_cases(session_factory: Callable[[], AsyncSession], secret_key: str) -> AccountUseCases:
-    """Assemble the accounts use cases on the existing session factory (``app.state.pool``) and signing key.
+    """Assemble the accounts use cases with the supplied session factory and signing key.
 
     Each call opens its own unit of work and session; nothing stateful is shared.
     """

@@ -133,7 +133,7 @@ forbidden_modules = [
 name = "modules never import the composition root or the app entry point"
 type = "forbidden"
 source_modules = ["app.modules"]
-forbidden_modules = ["app.composition", "app.main"]
+forbidden_modules = ["app.bootstrap", "app.composition", "app.main"]
 
 [[tool.importlinter.contracts]]
 name = "accounts presentation reaches data only through application"
