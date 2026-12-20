@@ -1,4 +1,4 @@
-"""BASE-02: characterization of the seven v1 routes (docs/architecture/TO_BE.md section 5).
+"""BASE-02: characterization of the seven Accounts v1 routes (docs/api.md).
 
 Each test builds its own state (the DB is reset per test) and shares nothing with
 other tests. Observed behavior that is documented as a defect or a separate policy
