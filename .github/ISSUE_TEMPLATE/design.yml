@@ -1,0 +1,63 @@
+name: Design
+description: Discuss an architecture, API or data model decision before implementation.
+title: "[Design] "
+body:
+  - type: textarea
+    id: question
+    attributes:
+      label: Decision question
+      description: What decision is needed and which behavior depends on it?
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Accounts
+        - Todos
+        - API
+        - Database and migrations
+        - Configuration and infrastructure
+        - Tests
+        - Documentation
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Context and evidence
+      description: Link the current implementation, API contract or tests. Redact credentials and personal data.
+    validations:
+      required: true
+  - type: textarea
+    id: constraints
+    attributes:
+      label: Constraints
+      description: Consider module boundaries, transaction ownership, client compatibility and existing data.
+  - type: textarea
+    id: options
+    attributes:
+      label: Options and trade-offs
+      description: Compare at least two viable approaches and explain the benefits and costs of each.
+    validations:
+      required: true
+  - type: textarea
+    id: decision
+    attributes:
+      label: Proposed decision and rationale
+      description: Explain which option best meets the constraints and what remains open.
+    validations:
+      required: true
+  - type: textarea
+    id: verification
+    attributes:
+      label: Acceptance criteria and verification
+      description: Describe the behavior to preserve or change and the evidence needed to confirm it.
+    validations:
+      required: true
+  - type: textarea
+    id: references
+    attributes:
+      label: References
+      description: Link related issues or earlier decisions.

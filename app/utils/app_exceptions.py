@@ -1,5 +1,4 @@
-from fastapi import Request, status
-from fastapi.responses import JSONResponse
+from fastapi import status
 
 from app.schemas.message import ErrorResponse
 
@@ -37,13 +36,6 @@ class AppExceptionCase(Exception):
 
     def __str__(self):
         return f"<AppException {self.exception_case}> - " + f"status_code={self.status_code} - context={self.context}>"
-
-
-async def app_exception_handler(request: Request, exc: AppExceptionCase):
-    return JSONResponse(
-        status_code=exc.status_code,
-        content={"app_exception": exc.exception_case, "context": exc.context},
-    )
 
 
 class AppException:

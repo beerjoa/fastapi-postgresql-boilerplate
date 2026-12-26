@@ -129,7 +129,7 @@ async def test_patch_commits_once_or_rolls_back_on_commit_failure(client, db, in
     else:
         assert response.status_code == 200
         assert stored["username"] == "renamed_actor"
-    assert initialized_app.state.pool.kw["bind"].pool.checkedout() == 0
+    assert initialized_app.state.engine.pool.checkedout() == 0
 
 
 @pytest.mark.parametrize(
@@ -151,7 +151,7 @@ async def test_patch_that_changes_nothing_commits_once_without_an_update(client,
         await original(session)
 
     monkeypatch.setattr(AsyncSession, "commit", commit)
-    engine = initialized_app.state.pool.kw["bind"].sync_engine
+    engine = initialized_app.state.engine.sync_engine
 
     def record(conn, cursor, statement, *args):
         statements.append(statement)
@@ -168,4 +168,4 @@ async def test_patch_that_changes_nothing_commits_once_without_an_update(client,
     assert not [s for s in statements if s.lstrip().upper().startswith("UPDATE")]
     assert fetch_user_row(db, actor["id"]) == before_row
     assert stored_update_time(db, actor["id"]) == before_time
-    assert initialized_app.state.pool.kw["bind"].pool.checkedout() == 0
+    assert initialized_app.state.engine.pool.checkedout() == 0

@@ -44,7 +44,7 @@ def _insert_deleted_row(db, *, username: str, email: str) -> None:
 
 
 def _commit_counter(initialized_app) -> tuple[list[int], object]:
-    engine = initialized_app.state.pool.kw["bind"].sync_engine
+    engine = initialized_app.state.engine.sync_engine
     commits: list[int] = []
     event.listen(engine, "commit", lambda _connection: commits.append(1))
     return commits, engine.pool
@@ -221,7 +221,7 @@ async def test_signup_commit_failure_is_a_sanitized_500_with_no_row(client, db, 
     assert (response.status_code, response.json()) == (500, DB_ERROR)
     assert "synthetic" not in response.text
     assert count_users(db) == 0
-    assert initialized_app.state.pool.kw["bind"].sync_engine.pool.checkedout() == 0
+    assert initialized_app.state.engine.sync_engine.pool.checkedout() == 0
 
 
 @pytest.mark.asyncio
@@ -284,7 +284,7 @@ async def test_atomic_insert_failure_is_a_sanitized_500_with_no_row(client, db, 
     assert (response.status_code, response.json()) == (500, DB_ERROR)
     assert "synthetic" not in response.text
     assert count_users(db) == 0
-    assert initialized_app.state.pool.kw["bind"].sync_engine.pool.checkedout() == 0
+    assert initialized_app.state.engine.sync_engine.pool.checkedout() == 0
 
 
 @pytest.mark.asyncio

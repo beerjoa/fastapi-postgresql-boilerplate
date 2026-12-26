@@ -202,12 +202,7 @@ cython_debug/
 #.idea/
 
 ### VisualStudioCode ###
-.vscode/*
-!.vscode/settings.json
-!.vscode/tasks.json
-!.vscode/launch.json
-!.vscode/extensions.json
-!.vscode/*.code-snippets
+.vscode/
 
 # Local History for Visual Studio Code
 .history/
@@ -228,8 +223,13 @@ cython_debug/
 /database/init_mssql.sql
 docker-compose.yml
 .backup
-.fleet
+.fleet/
 /docs/superpowers/
+
+# Local tool caches and runtime logs
+.import_linter_cache/
+.ruff_cache/
+logs/
 
 .env.*
 !.env.example

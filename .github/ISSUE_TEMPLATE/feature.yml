@@ -1,0 +1,64 @@
+name: Feature
+description: Propose a new capability or a change to existing behavior.
+title: "[Feature] "
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: Who encounters this problem and what are they trying to do?
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Desired outcome
+      description: What should an API client, developer or operator be able to do?
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Accounts
+        - Todos
+        - API
+        - Database and migrations
+        - Configuration and infrastructure
+        - Tests
+        - Documentation
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: List observable results. Include authorization and failure cases where relevant.
+      placeholder: |
+        - [ ] Given the initial state, a request produces the expected response.
+        - [ ] A rejected request leaves the stored data intact.
+    validations:
+      required: true
+  - type: textarea
+    id: non-goals
+    attributes:
+      label: Out of scope
+      description: Identify related work that belongs in a separate issue.
+  - type: textarea
+    id: verification
+    attributes:
+      label: Verification plan
+      description: Identify the tests or manual checks that cover the acceptance criteria.
+    validations:
+      required: true
+  - type: textarea
+    id: compatibility
+    attributes:
+      label: Compatibility and rollback
+      description: Describe any effect on existing clients, configuration or stored data and how to revert the change.
+  - type: textarea
+    id: references
+    attributes:
+      label: References
+      description: Link related issues or API examples. Use synthetic data and omit credentials.

@@ -3,6 +3,7 @@ from datetime import UTC, datetime
 from pydantic import BaseModel
 
 from app.modules.todos.application.dto import TodoView
+from app.schemas.message import Success
 
 
 class CreateTodoBody(BaseModel):
@@ -27,14 +28,12 @@ class TodoOut(BaseModel):
         )
 
 
-class TodoResponse(BaseModel):
-    message: str
-    data: TodoOut
+class TodoResponse(Success[TodoOut]):
+    pass
 
 
-class TodoListResponse(BaseModel):
-    message: str
-    data: list[TodoOut]
+class TodoListResponse(Success[list[TodoOut]]):
+    pass
 
 
 class TodoErrorResponse(BaseModel):
