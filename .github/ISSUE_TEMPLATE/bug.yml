@@ -1,0 +1,66 @@
+name: Bug
+description: Report a reproducible defect in the backend or its developer tooling.
+title: "[Bug] "
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: What failed and who is affected?
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Accounts
+        - Todos
+        - API
+        - Database and migrations
+        - Configuration and infrastructure
+        - Tests
+        - Documentation
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: Include the minimum setup, request or command. Use synthetic data and omit credentials.
+      placeholder: |
+        1. Set up the test data.
+        2. Send the request or run the command.
+        3. Check the response or database state.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+      description: Include the status code, response fields or error message when relevant.
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Include the commit, Python version, execution method and PostgreSQL schema variant when relevant.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence
+      description: Share a minimal test or redacted excerpt. Remove tokens, passwords, connection strings and personal data.
+  - type: textarea
+    id: verification
+    attributes:
+      label: Regression check
+      description: Which test or request should fail before the fix and pass afterward?
